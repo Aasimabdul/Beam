@@ -1,4 +1,4 @@
-name: Build Windows
+name: Build Windows (Beam Cast)
 
 on:
   push:
@@ -47,6 +47,6 @@ jobs:
           cp out/Beam.exe Beam-windows.exe
           gh release delete latest-windows --cleanup-tag --yes || true
           gh release create latest-windows Beam-windows.exe --prerelease \
-            --title "Beam for Windows (latest build)" \
+            --title "Beam Cast for Windows (latest build)" \
             --notes "Auto-built from main. Single Beam.exe, needs nothing installed on Windows 10/11 (.NET Framework 4.8 is built in). Not code-signed, so SmartScreen may warn: More info, Run anyway." \
             --target "$GITHUB_SHA"

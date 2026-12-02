@@ -9,8 +9,9 @@ internal sealed class LinuxReceiver : IDisposable
     private SsdpServer? ssdp;
     public UpnpDevice? Device { get; private set; }
     public int Port { get; private set; }
+    public SsdpServer? Ssdp => ssdp;
     public bool IsRunning { get; private set; }
-    public string Name { get; private set; } = Environment.MachineName + " Beam";
+    public string Name { get; private set; } = "Beam Cast (" + Environment.MachineName + ")";
     public string Uuid { get; } = Guid.NewGuid().ToString();
 
     public LinuxReceiver(MpvPlayer player) => this.player = player;

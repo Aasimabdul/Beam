@@ -7,6 +7,9 @@
     <AssemblyName>Beam.Linux</AssemblyName>
     <RootNamespace>Beam.Linux</RootNamespace>
     <Version>0.2.0</Version>
+    <Product>Beam Cast</Product>
+    <AssemblyTitle>Beam Cast</AssemblyTitle>
+    <Description>Beam Cast: local DLNA/UPnP media receiver (no Google Cast)</Description>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.3.6" />

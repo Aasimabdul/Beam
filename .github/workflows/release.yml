@@ -113,14 +113,14 @@ jobs:
             NOTE=$'\n\nAndroid note: this APK is signed with a one-off key, so a later Beam release cannot install over it (uninstall first).'
           fi
           cat > ../notes.md <<EOF
-          First Beam release: a tiny offline DLNA/UPnP receiver. No cloud, no account.
+          Beam Cast: a tiny offline DLNA/UPnP receiver. No cloud, no account.
 
-          **How to use:** open Beam (Home shows *Ready to cast*), then cast from VLC, BubbleUPnP, Windows (Cast to device) or any DLNA app. Name, picture mode and other options are on the Settings tab.
+          **How to use:** open Beam Cast (Home shows *Ready to cast*), then cast from VLC, BubbleUPnP, Windows (Cast to device) or any DLNA app. Name, picture mode and other options are on the Settings tab.
 
           - **Android:** Beam-${TAG}.apk
           - **Windows 10/11:** Beam-${TAG}-windows.exe (single file, not code-signed: SmartScreen may warn, choose More info, Run anyway; allow Private networks in the Firewall prompt)
           - **Linux:** .AppImage, .deb, .rpm or .tar.gz (needs mpv installed)
 
-          Chrome's own Cast button is not supported (it needs a Google licence); use a DLNA app.$NOTE
+          Google Cast (Chrome's own Cast button) is not supported; use a DLNA/UPnP app.$NOTE
           EOF
-          gh release create "$TAG" * --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Beam ${TAG}" --notes-file ../notes.md
+          gh release create "$TAG" * --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Beam Cast ${TAG}" --notes-file ../notes.md

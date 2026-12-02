@@ -1,4 +1,4 @@
-name: Build APK
+name: Build APK (Beam Cast)
 
 on:
   push:
@@ -46,6 +46,6 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk Beam-debug.apk
           gh release delete latest-debug --cleanup-tag --yes || true
           gh release create latest-debug Beam-debug.apk --prerelease \
-            --title "Beam latest debug build" \
+            --title "Beam Cast latest debug build" \
             --notes "Auto-built from main. Debug-signed, for testing. Install by tapping the APK on your phone." \
             --target "$GITHUB_SHA"

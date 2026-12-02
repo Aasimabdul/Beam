@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Beam Cast
+GenericName=DLNA/UPnP media receiver
+Comment=Receive video, music and photos cast from DLNA/UPnP sender apps on your network
+Exec=beam
+Icon=beam
+Terminal=false
+Categories=AudioVideo;Player;Network;
+Keywords=DLNA;UPnP;cast;receiver;
