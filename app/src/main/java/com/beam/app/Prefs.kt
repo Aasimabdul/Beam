@@ -18,7 +18,7 @@ object Prefs {
         return id
     }
 
-    fun name(c: Context): String = p(c).getString("name", null)?.takeIf { it.isNotBlank() } ?: "Beam (${Build.MODEL})"
+    fun name(c: Context): String = p(c).getString("name", null)?.takeIf { it.isNotBlank() } ?: "Beam Cast (${Build.MODEL})"
 
     fun setName(c: Context, n: String) {
         p(c).edit().putString("name", n.trim().take(40)).apply()

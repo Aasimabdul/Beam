@@ -96,9 +96,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(20), dp(20), dp(28))
         }
-        col.addView(tv("Beam", 26f, ACCENT, true))
+        col.addView(tv("Beam Cast", 26f, ACCENT, true))
 
-        headline = tv("Beam is ready", 30f, NEON, true).apply { setPadding(0, dp(36), 0, 0) }
+        headline = tv("Starting receiver…", 30f, NEON, true).apply { setPadding(0, dp(36), 0, 0) }
         col.addView(headline)
         detail = tv("Starting receiver…", 14f, MUTED).apply { setPadding(0, dp(6), 0, dp(18)) }
         col.addView(detail)
@@ -168,7 +168,7 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(8) })
 
         col.addView(label("About"))
-        col.addView(tv("Beam 0.1.0. A local DLNA receiver: no cloud, no account, no ads.", 13f, MUTED))
+        col.addView(tv("Beam Cast 0.1.0. A local DLNA/UPnP receiver: no cloud, no account, no ads. Google Cast is not supported.", 13f, MUTED))
         return col
     }
 
@@ -242,7 +242,7 @@ class MainActivity : Activity() {
         val on = ReceiverService.running
         headline.text = if (on) "Ready to cast" else "Starting receiver…"
         headline.setTextColor(NEON)
-        detail.text = if (on) "Visible as \"${Prefs.name(this)}\"\n${ReceiverService.address ?: ""}" else "Beam starts automatically when you open the app."
+        detail.text = if (on) "Visible as \"${Prefs.name(this)}\"\n${ReceiverService.address ?: ""}" else "Beam Cast starts automatically when you open the app."
         overlay.text = if (Settings.canDrawOverlays(this)) "Allowed: the player opens by itself when a cast starts."
         else "Not allowed: you will get a notification to tap when a cast starts."
         val m = Prefs.mode(this)

@@ -146,7 +146,7 @@ class ReceiverService : Service() {
         val icon = Icon.createWithResource(this, R.drawable.ic_stat)
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(icon)
-            .setContentTitle("Beam")
+            .setContentTitle("Beam Cast")
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)

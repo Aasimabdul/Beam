@@ -62,7 +62,7 @@ public final class Upnp {
             .append("<dlna:X_DLNADOC>DMR-1.50</dlna:X_DLNADOC>")
             .append("<deviceType>").append(DEVICE).append("</deviceType>")
             .append("<friendlyName>").append(esc(name)).append("</friendlyName>")
-            .append("<manufacturer>Beam</manufacturer><modelName>Beam Receiver</modelName><modelNumber>1</modelNumber>")
+            .append("<manufacturer>Beam Cast</manufacturer><modelName>Beam Cast Receiver</modelName><modelNumber>1</modelNumber>")
             .append("<UDN>uuid:").append(uuid).append("</UDN><serviceList>");
         for (String s : SERVICES) {
             b.append("<service><serviceType>").append(serviceType(s)).append("</serviceType>")
