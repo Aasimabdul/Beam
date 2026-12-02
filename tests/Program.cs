@@ -330,6 +330,38 @@ namespace Beam.Tests
             }
             else Console.WriteLine("SKIP live SSDP (disabled or no multicast interface)");
 
+            // ---- "Ready to cast" state: derived only from measured facts, never optimistic
+            {
+                ReadyStatus r = ReadyState.Compute(false, null, 1, null, 0, 0, -1);
+                Ok(r.Level == ReadyLevel.Starting && r.Headline != "Ready to cast", "not listening -> not Ready");
+                r = ReadyState.Compute(true, "port in use", 1, null, 0, 0, -1);
+                Ok(r.Level == ReadyLevel.Error && r.Detail == "port in use" && r.Headline != "Ready to cast", "error wins over listening");
+                r = ReadyState.Compute(true, null, 0, null, 0, 0, -1);
+                Ok(r.Level == ReadyLevel.NoNetwork && r.Headline != "Ready to cast", "no LAN address -> not Ready");
+                r = ReadyState.Compute(true, null, 1, "NO_MEDIA_PRESENT", 0, 0, -1);
+                Ok(r.Level == ReadyLevel.Ready && r.Headline == "Ready to cast", "listening + network -> Ready");
+                Ok(r.Discovery.Contains("No sender has searched") && r.Session.Contains("No cast session"), "idle Ready claims no searches and no session");
+                r = ReadyState.Compute(true, null, 1, "NO_MEDIA_PRESENT", 2, 3, 4);
+                Ok(r.Discovery.Contains("3 searches") && r.Session.Contains("2 sender apps are connected"), "counts are reported as measured");
+                r = ReadyState.Compute(true, null, 1, "PLAYING", 1, 1, 0);
+                Ok(r.Session.Contains("playing"), "PLAYING reported as casting");
+            }
+
+            // ---- picture modes: user-facing names and order
+            {
+                Ok(Aspect.Label(AspectMode.Crop) == "Fill" && Aspect.Label(AspectMode.Fill) == "Stretch", "Fill/Stretch labels");
+                Ok(Aspect.Label(AspectMode.Original) == "Original" && Aspect.All.Length == 5, "Original mode present");
+                Ok(Aspect.Next(AspectMode.Wide) == AspectMode.Fit, "mode cycle wraps");
+                AspectMode legacy;
+                Ok(Enum.TryParse("Crop", true, out legacy) && legacy == AspectMode.Crop, "stored settings values still parse");
+            }
+
+            // ---- a fresh SSDP server reports no activity
+            {
+                var ssd = new SsdpServer(uuid, 4322);
+                Ok(!ssd.Running && ssd.SearchesAnswered == 0 && ssd.LastSearchAgoSeconds == -1, "fresh SSDP server reports nothing");
+            }
+
             Console.WriteLine(checks + " checks, " + fails + " failed");
             return fails == 0 ? 0 : 1;
         }

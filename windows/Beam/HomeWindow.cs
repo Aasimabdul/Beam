@@ -14,6 +14,7 @@ namespace Beam
         private static readonly Brush Card = new SolidColorBrush(Color.FromRgb(0x12, 0x2B, 0x4D));
         private static readonly Brush Accent = new SolidColorBrush(Color.FromRgb(0x2D, 0xD4, 0xBF));
         private static readonly Brush Muted = new SolidColorBrush(Color.FromRgb(0x9F, 0xB3, 0xC8));
+        private static readonly Brush Warn = new SolidColorBrush(Color.FromRgb(0xFB, 0xBF, 0x24));
         private static readonly Brush Bad = new SolidColorBrush(Color.FromRgb(0xFF, 0x8A, 0x80));
         private const string CastPath = "M21,3H3C1.9,3 1,3.9 1,5v3h2V5h18v14h-7v2h7c1.1,0 2,-0.9 2,-2V5C23,3.9 22.1,3 21,3zM1,18v3h3C4,19.34 2.66,18 1,18zM1,14v2c2.76,0 5,2.24 5,5h2C8,17.13 4.87,14 1,14zM1,10v2c4.97,0 9,4.03 9,9h2C12,14.92 7.07,10 1,10z";
 
@@ -27,11 +28,14 @@ namespace Beam
         private readonly TextBlock title = Text("Starting…", 32, Brushes.White, FontWeights.SemiBold);
         private readonly TextBlock visibleAs = Text("", 15, Muted, FontWeights.Normal);
         private readonly TextBlock ipText = Text("", 12, Muted, FontWeights.Normal);
+        private readonly TextBlock discoveryText = Text("", 13, Brushes.White, FontWeights.Normal);
+        private readonly TextBlock sessionText = Text("", 13, Brushes.White, FontWeights.Normal);
+        private System.Collections.Generic.List<LanAddr> lan = new System.Collections.Generic.List<LanAddr>();
         private readonly TextBox nameBox = new TextBox { MaxLength = 40, FontSize = 15, Padding = new Thickness(6), MinWidth = 260 };
         private readonly TextBlock savedNote = Text("", 12, Accent, FontWeights.Normal);
         private readonly RadioButton[] modes = new RadioButton[Aspect.All.Length];
         private readonly CheckBox fullBox = new CheckBox { Content = "Open videos and photos full screen", Foreground = Brushes.White, FontSize = 14, Margin = new Thickness(0, 6, 0, 0) };
-        private readonly CheckBox startBox = new CheckBox { Content = "Start Beam with Windows (in the tray)", Foreground = Brushes.White, FontSize = 14, Margin = new Thickness(0, 10, 0, 0) };
+        private readonly CheckBox startBox = new CheckBox { Content = "Start Beam Cast with Windows (in the tray)", Foreground = Brushes.White, FontSize = 14, Margin = new Thickness(0, 10, 0, 0) };
         private readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         private readonly Border tabHome = new Border { BorderThickness = new Thickness(0, 0, 0, 3), Padding = new Thickness(0, 12, 0, 10), Cursor = System.Windows.Input.Cursors.Hand, Background = Brushes.Transparent };
         private readonly Border tabSettings = new Border { BorderThickness = new Thickness(0, 0, 0, 3), Padding = new Thickness(0, 12, 0, 10), Cursor = System.Windows.Input.Cursors.Hand, Background = Brushes.Transparent };
@@ -42,7 +46,7 @@ namespace Beam
         {
             this.rx = rx;
             this.player = player;
-            Title = "Beam";
+            Title = "Beam Cast";
             Width = 540;
             Height = 680;
             MinWidth = 440;
@@ -170,8 +174,18 @@ namespace Beam
             visibleAs.Margin = new Thickness(0, 6, 0, 0);
             col.Children.Add(visibleAs);
             ipText.TextAlignment = TextAlignment.Center;
-            ipText.Margin = new Thickness(0, 2, 0, 22);
+            ipText.Margin = new Thickness(0, 2, 0, 18);
             col.Children.Add(ipText);
+
+            var live = new StackPanel();
+            live.Children.Add(Text("Status (live)", 17, Brushes.White, FontWeights.SemiBold));
+            discoveryText.Margin = new Thickness(0, 8, 0, 0);
+            sessionText.Margin = new Thickness(0, 6, 0, 0);
+            live.Children.Add(discoveryText);
+            live.Children.Add(sessionText);
+            live.Children.Add(Text("Beam Cast is a DLNA/UPnP receiver. Senders find it on your local network; there is nothing to pair.", 12, Muted, FontWeights.Normal));
+            ((TextBlock)live.Children[3]).Margin = new Thickness(0, 8, 0, 0);
+            col.Children.Add(CardOf(live));
 
             var how = new StackPanel();
             how.Children.Add(Text("How to cast", 17, Brushes.White, FontWeights.SemiBold));
@@ -182,12 +196,12 @@ namespace Beam
 
             var keys = new StackPanel();
             keys.Children.Add(Text("While it plays", 17, Brushes.White, FontWeights.SemiBold));
-            keys.Children.Add(Text("Space  play / pause\n← →  jump 10 seconds\n↑ ↓  volume     M  mute\nV  change picture: Fit → Fill → 16:9 → Crop  (keys 1 2 3 4 pick directly)\nF  full screen     Esc  full screen off / stop", 13, Muted, FontWeights.Normal));
+            keys.Children.Add(Text("Space  play / pause\n← →  jump 10 seconds\n↑ ↓  volume     M  mute\nV  change picture: Fit → Fill → Original → Stretch → 16:9  (keys 1 to 5 pick directly)\n[ ]  video brightness filter (this picture only, not your screen)\nF  full screen     Esc  full screen off / stop", 13, Muted, FontWeights.Normal));
             ((TextBlock)keys.Children[1]).Margin = new Thickness(0, 8, 0, 0);
             ((TextBlock)keys.Children[1]).LineHeight = 21;
             col.Children.Add(CardOf(keys));
 
-            var foot = Text("Closing this window keeps Beam running in the tray, near the clock. The first time, allow Beam through Windows Firewall on Private networks.", 12, Muted, FontWeights.Normal);
+            var foot = Text("Closing this window keeps Beam Cast running in the tray, near the clock. The first time, allow Beam through Windows Firewall on Private networks.", 12, Muted, FontWeights.Normal);
             foot.TextAlignment = TextAlignment.Center;
             col.Children.Add(foot);
             return col;
@@ -239,10 +253,10 @@ namespace Beam
             opts.Children.Add(startBox);
             col.Children.Add(CardOf(opts));
 
-            Button quit = Flat("Quit Beam", delegate { Quit(); });
+            Button quit = Flat("Quit Beam Cast", delegate { Quit(); });
             quit.HorizontalAlignment = HorizontalAlignment.Left;
             col.Children.Add(quit);
-            var ver = Text("Beam 0.1.0  ·  local DLNA receiver, no cloud, no account", 12, Muted, FontWeights.Normal);
+            var ver = Text("Beam Cast " + VersionText() + "  ·  local DLNA/UPnP receiver, no cloud, no account. Google Cast is not supported.", 12, Muted, FontWeights.Normal);
             ver.Margin = new Thickness(0, 16, 0, 0);
             col.Children.Add(ver);
             return col;
@@ -283,31 +297,40 @@ namespace Beam
             Application.Current.Shutdown();
         }
 
+        private static string VersionText()
+        {
+            Version v = typeof(HomeWindow).Assembly.GetName().Version;
+            return v == null ? "" : v.Major + "." + v.Minor + "." + Math.Max(0, v.Build);
+        }
+
         private void Refresh()
         {
-            if (rx.Error != null)
-            {
-                dot.Fill = Bad;
-                title.Text = "Can't start";
-                visibleAs.Text = rx.Error;
-            }
-            else if (!rx.Ready)
-            {
-                dot.Fill = Muted;
-                title.Text = "Starting…";
-                visibleAs.Text = "";
-            }
-            else
-            {
-                dot.Fill = Accent;
-                title.Text = "Ready to cast";
-                visibleAs.Text = "Visible as \"" + rx.Cfg.Name + "\"";
-            }
             if (tick++ % 5 == 0)
             {
-                var a = Lan.Addresses();
-                ipText.Text = a.Count == 0 ? "No Wi-Fi or Ethernet connection found" : "This PC: " + a[0].Ip + (rx.Port > 0 ? "   ·   port " + rx.Port : "");
+                lan = Lan.Addresses();
+                ipText.Text = lan.Count == 0 ? "No Wi-Fi or Ethernet connection found" : "This PC: " + lan[0].Ip + (rx.Port > 0 ? "   ·   port " + rx.Port : "");
             }
+
+            UpnpDevice dev = rx.Device;
+            SsdpServer ss = rx.Ssdp;
+            string error = rx.Error;
+            if (error == null && rx.Ready && (ss == null || !ss.Running))
+                error = "Network discovery stopped. Beam Cast retries when the network changes; restart it if this stays.";
+            ReadyStatus st = ReadyState.Compute(rx.Ready && error == null, error, lan.Count,
+                dev == null ? null : dev.State, dev == null ? 0 : dev.SubscriberCount,
+                ss == null ? 0 : ss.SearchesAnswered, ss == null ? -1 : ss.LastSearchAgoSeconds);
+
+            switch (st.Level)
+            {
+                case ReadyLevel.Error: dot.Fill = Bad; break;
+                case ReadyLevel.NoNetwork: dot.Fill = Warn; break;
+                case ReadyLevel.Starting: dot.Fill = Muted; break;
+                default: dot.Fill = Accent; break;
+            }
+            title.Text = st.Headline;
+            visibleAs.Text = st.Level == ReadyLevel.Ready ? "Visible as \"" + rx.Cfg.Name + "\"" : st.Detail;
+            discoveryText.Text = "Discovery: " + st.Discovery;
+            sessionText.Text = "Session: " + st.Session;
             if (settingsPanel.Visibility == Visibility.Visible && !nameBox.IsKeyboardFocusWithin) SyncChecks();
         }
     }

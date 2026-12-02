@@ -13,6 +13,7 @@ namespace Beam
         public readonly PlayerWindow Player;
         public UpnpDevice Device { get; private set; }
         public int Port { get; private set; }
+        public SsdpServer Ssdp { get { return ssdp; } }
         public volatile bool Ready;
         public volatile string Error;
         public event Action NameChanged;

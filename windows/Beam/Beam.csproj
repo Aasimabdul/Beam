@@ -10,6 +10,9 @@
     <AssemblyName>Beam</AssemblyName>
     <RootNamespace>Beam</RootNamespace>
     <Version>0.1.0</Version>
+    <Product>Beam Cast</Product>
+    <AssemblyTitle>Beam Cast</AssemblyTitle>
+    <Description>Beam Cast: local DLNA/UPnP media receiver (no Google Cast)</Description>
     <ApplicationIcon>beam.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Optimize>true</Optimize>

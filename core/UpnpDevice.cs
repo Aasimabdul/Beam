@@ -80,6 +80,26 @@ namespace Beam
         public void SetName(string n) { name = n; }
         public string State { get { lock (sync) return state; } }
 
+        /// <summary>Distinct sender hosts (by callback address) with a still-valid event subscription.</summary>
+        public int SubscriberCount
+        {
+            get
+            {
+                long now = Now();
+                var hosts = new HashSet<string>();
+                lock (sync)
+                {
+                    foreach (KeyValuePair<string, Sub> e in subs)
+                    {
+                        if (e.Value.Expiry <= now || e.Value.Callbacks == null || e.Value.Callbacks.Count == 0) continue;
+                        Uri u;
+                        hosts.Add(Uri.TryCreate(e.Value.Callbacks[0], UriKind.Absolute, out u) ? u.Host : e.Value.Callbacks[0]);
+                    }
+                }
+                return hosts.Count;
+            }
+        }
+
         public void Shutdown()
         {
             shut = true;

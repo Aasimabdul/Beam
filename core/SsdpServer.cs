@@ -18,6 +18,22 @@ namespace Beam
         private volatile bool running;
         private Timer refresh;
         private bool disposed;
+        private long searches;
+        private long lastSearchMs;
+
+        /// <summary>True while the SSDP socket is open and joined.</summary>
+        public bool Running { get { return running; } }
+        /// <summary>How many sender searches (M-SEARCH) this server answered since it was created.</summary>
+        public long SearchesAnswered { get { return Interlocked.Read(ref searches); } }
+        /// <summary>Seconds since the last answered search, or -1 if there was none.</summary>
+        public long LastSearchAgoSeconds
+        {
+            get
+            {
+                long t = Interlocked.Read(ref lastSearchMs);
+                return t == 0 ? -1 : Math.Max(0, (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - t) / 1000);
+            }
+        }
 
         public SsdpServer(string uuid, int httpPort)
         {
@@ -125,6 +141,8 @@ namespace Beam
                     if (answers.Count == 0) continue;
                     string ip = Lan.LocalIpFor(peer.Address);
                     if (ip == null) continue;
+                    Interlocked.Increment(ref searches);
+                    Interlocked.Exchange(ref lastSearchMs, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
                     string location = "http://" + ip + ":" + httpPort + "/desc.xml";
                     int delay = rnd.Next(Math.Max(1, Math.Min(q.Mx, 2)) * 1000);
                     foreach (string nt in answers)

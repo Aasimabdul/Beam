@@ -5,20 +5,25 @@ using System.IO;
 
 namespace Beam
 {
-    /// <summary>How the picture is fitted into the window.</summary>
-    public enum AspectMode { Fit, Fill, Wide, Crop }
+    /// <summary>
+    /// How the picture is fitted into the window. The enum names are the values stored in settings.ini by earlier
+    /// versions, so they are kept; the user-facing names are: Fit = Fit, Crop = "Fill" (zoom to fill, trim the edges),
+    /// Fill = "Stretch" (distort to the whole window), Wide = 16:9, Original = native pixel size.
+    /// </summary>
+    public enum AspectMode { Fit, Fill, Wide, Crop, Original }
 
     public static class Aspect
     {
-        public static readonly AspectMode[] All = { AspectMode.Fit, AspectMode.Fill, AspectMode.Wide, AspectMode.Crop };
+        public static readonly AspectMode[] All = { AspectMode.Fit, AspectMode.Crop, AspectMode.Original, AspectMode.Fill, AspectMode.Wide };
 
         public static string Label(AspectMode m)
         {
             switch (m)
             {
-                case AspectMode.Fill: return "Fill";
+                case AspectMode.Fill: return "Stretch";
                 case AspectMode.Wide: return "16:9";
-                case AspectMode.Crop: return "Crop";
+                case AspectMode.Crop: return "Fill";
+                case AspectMode.Original: return "Original";
                 default: return "Fit";
             }
         }
@@ -27,9 +32,10 @@ namespace Beam
         {
             switch (m)
             {
-                case AspectMode.Fill: return "Stretch to the whole window";
+                case AspectMode.Fill: return "Stretch to the whole window (can distort)";
                 case AspectMode.Wide: return "Force a 16:9 picture";
                 case AspectMode.Crop: return "Zoom to fill, trim the edges";
+                case AspectMode.Original: return "Native size, no scaling";
                 default: return "Whole picture, bars if needed";
             }
         }
@@ -92,7 +98,7 @@ namespace Beam
                 // unreadable settings: start from defaults
             }
             if (string.IsNullOrEmpty(s.Uuid)) { s.Uuid = Guid.NewGuid().ToString(); s.Save(); }
-            if (string.IsNullOrWhiteSpace(s.Name)) s.Name = "Beam (" + Environment.MachineName + ")";
+            if (string.IsNullOrWhiteSpace(s.Name)) s.Name = "Beam Cast (" + Environment.MachineName + ")";
             return s;
         }
 

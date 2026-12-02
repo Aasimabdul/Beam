@@ -27,11 +27,11 @@ namespace Beam
             this.app = app;
 
             var menu = new WF.ContextMenuStrip();
-            titleItem = new WF.ToolStripMenuItem("Beam") { Enabled = false };
+            titleItem = new WF.ToolStripMenuItem("Beam Cast") { Enabled = false };
             menu.Items.Add(titleItem);
             menu.Items.Add(new WF.ToolStripSeparator());
 
-            var open = new WF.ToolStripMenuItem("Open Beam");
+            var open = new WF.ToolStripMenuItem("Open Beam Cast");
             open.Font = new System.Drawing.Font(open.Font, System.Drawing.FontStyle.Bold);
             open.Click += delegate { home.Open(false); };
             menu.Items.Add(open);
@@ -68,13 +68,13 @@ namespace Beam
             menu.Items.Add(startupItem);
 
             menu.Items.Add(new WF.ToolStripSeparator());
-            var quit = new WF.ToolStripMenuItem("Quit Beam");
+            var quit = new WF.ToolStripMenuItem("Quit Beam Cast");
             quit.Click += delegate { Quit(); };
             menu.Items.Add(quit);
 
             menu.Opening += delegate
             {
-                titleItem.Text = "Beam – " + rx.Cfg.Name;
+                titleItem.Text = "Beam Cast – " + rx.Cfg.Name;
                 show.Enabled = player.HasMedia;
                 fullItem.Checked = rx.Cfg.Fullscreen;
                 startupItem.Checked = Startup.IsOn();
@@ -99,7 +99,7 @@ namespace Beam
 
         private void SetTip()
         {
-            string t = "Beam – " + rx.Cfg.Name;
+            string t = "Beam Cast – " + rx.Cfg.Name;
             icon.Text = t.Length > 63 ? t.Substring(0, 63) : t;
         }
 
@@ -114,7 +114,7 @@ namespace Beam
             {
                 rx.Cfg.Welcomed = true;
                 rx.Cfg.Save();
-                Balloon("Beam is ready", "Cast from your phone to \"" + rx.Cfg.Name + "\". If Windows Firewall asks, allow Private networks.");
+                Balloon("Beam Cast is ready", "Cast from your phone to \"" + rx.Cfg.Name + "\". If Windows Firewall asks, allow Private networks.");
             }
         }
 
@@ -122,7 +122,7 @@ namespace Beam
         {
             rx.Error = text;
             Settings.Log("start failed: " + text);
-            Balloon("Beam could not start", text);
+            Balloon("Beam Cast could not start", text);
         }
 
         private void Quit()

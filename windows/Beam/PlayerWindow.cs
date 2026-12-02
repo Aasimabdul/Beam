@@ -44,6 +44,8 @@ namespace Beam
             Stretch = Stretch.Uniform,
         };
         private readonly Image pic = new Image { Visibility = Visibility.Collapsed };
+        // A video filter drawn over the picture (black = darker, white = lighter). It changes only this picture, never the screen's own brightness.
+        private readonly System.Windows.Shapes.Rectangle dim = new System.Windows.Shapes.Rectangle { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
         private readonly Grid stage = new Grid { ClipToBounds = true, Background = Brushes.Black };
         private readonly TextBlock noteGlyph = new TextBlock { Text = "♫", FontSize = 140, Foreground = new SolidColorBrush(Color.FromRgb(0x2D, 0xD4, 0xBF)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
         private readonly TextBlock titleText = new TextBlock { Foreground = Brushes.White, FontSize = 18, Margin = new Thickness(20, 14, 20, 0), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
@@ -57,6 +59,8 @@ namespace Beam
         private readonly Button muteBtn = new Button { Content = "🔊" };
         private readonly Button modeBtn = new Button { MinWidth = 64 };
         private readonly Button fsBtn = new Button { Content = "⛶" };
+        private readonly Button brightBtn = new Button { Content = "☼" };
+        private readonly Slider bright = new Slider { Minimum = -100, Maximum = 100, Value = 0, Width = 90, IsMoveToPointEnabled = true, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
         private readonly Slider seek = new Slider { Minimum = 0, Maximum = 1, IsMoveToPointEnabled = true, Margin = new Thickness(0, 0, 0, 6) };
         private readonly Slider volume = new Slider { Minimum = 0, Maximum = 100, Width = 110, IsMoveToPointEnabled = true, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
         private readonly TextBlock timeText = new TextBlock { Foreground = Brushes.White, FontSize = 15, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
@@ -87,7 +91,7 @@ namespace Beam
             this.cfg = cfg;
             vol = cfg.Volume;
             mode = cfg.Mode;
-            Title = "Beam";
+            Title = "Beam Cast";
             Background = Brushes.Black;
             WindowStyle = WindowStyle.SingleBorderWindow;
             Width = 960;
@@ -137,9 +141,12 @@ namespace Beam
         private void Build()
         {
             ControlTemplate tpl = FlatButton();
-            StyleButton(playBtn, tpl); StyleButton(stopBtn, tpl); StyleButton(muteBtn, tpl); StyleButton(modeBtn, tpl); StyleButton(fsBtn, tpl);
+            StyleButton(playBtn, tpl); StyleButton(stopBtn, tpl); StyleButton(muteBtn, tpl); StyleButton(modeBtn, tpl); StyleButton(fsBtn, tpl); StyleButton(brightBtn, tpl);
             modeBtn.FontSize = 16;
-            modeBtn.ToolTip = "Picture: Fit / Fill / 16:9 / Crop  (V)";
+            modeBtn.ToolTip = "Picture: Fit / Fill / Original / Stretch / 16:9  (V)";
+            brightBtn.ToolTip = "Video brightness filter. Changes this picture only, not your screen's brightness. Click to reset.  ( [ and ] )";
+            bright.ToolTip = "Video brightness filter (not screen brightness)";
+            bright.Focusable = false;
             fsBtn.ToolTip = "Full screen  (F)";
             playBtn.ToolTip = "Play / pause  (Space)";
             stopBtn.ToolTip = "Stop";
@@ -155,6 +162,8 @@ namespace Beam
             var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             right.Children.Add(muteBtn);
             right.Children.Add(volume);
+            right.Children.Add(brightBtn);
+            right.Children.Add(bright);
             right.Children.Add(modeBtn);
             right.Children.Add(fsBtn);
 
@@ -175,6 +184,7 @@ namespace Beam
             toastBox.Child = toast;
             stage.Children.Add(media);
             stage.Children.Add(pic);
+            stage.Children.Add(dim);
             stage.Children.Add(noteGlyph);
 
             var root = new Grid { Background = Brushes.Black };
@@ -214,6 +224,13 @@ namespace Beam
             muteBtn.Click += delegate { UserMute(); };
             modeBtn.Click += delegate { SetMode(Aspect.Next(mode), true); };
             fsBtn.Click += delegate { ToggleFullscreen(); };
+            brightBtn.Click += delegate { bright.Value = 0; };
+            bright.ValueChanged += delegate
+            {
+                int v = (int)Math.Round(bright.Value);
+                ApplyBrightness(v);
+                Toast("Video brightness filter " + (v > 0 ? "+" : "") + v + "%  (screen brightness unchanged)");
+            };
 
             seek.PreviewMouseLeftButtonDown += delegate { draggingSeek = true; };
             seek.AddHandler(UIElement.PreviewMouseLeftButtonUpEvent, new MouseButtonEventHandler(delegate
@@ -277,6 +294,14 @@ namespace Beam
             if (announce) Toast("Picture: " + Aspect.Label(m) + "  –  " + Aspect.Hint(m));
         }
 
+        private void ApplyBrightness(int v)
+        {
+            if (v == 0) { dim.Visibility = Visibility.Collapsed; return; }
+            dim.Fill = v < 0 ? Brushes.Black : Brushes.White;
+            dim.Opacity = Math.Abs(v) / 100.0 * (v < 0 ? 0.85 : 0.5);
+            dim.Visibility = Visibility.Visible;
+        }
+
         private void ApplyLayout()
         {
             double sw = stage.ActualWidth, sh = stage.ActualHeight;
@@ -291,6 +316,7 @@ namespace Beam
             switch (mode)
             {
                 case AspectMode.Fill: st = Stretch.Fill; break;
+                case AspectMode.Original: st = Stretch.None; break;
                 case AspectMode.Crop: st = Stretch.UniformToFill; break;
                 case AspectMode.Wide:
                     st = Stretch.Fill;
@@ -425,9 +451,12 @@ namespace Beam
                 case Key.M: UserMute(); break;
                 case Key.V: SetMode(Aspect.Next(mode), true); break;
                 case Key.D1: SetMode(AspectMode.Fit, true); break;
-                case Key.D2: SetMode(AspectMode.Fill, true); break;
-                case Key.D3: SetMode(AspectMode.Wide, true); break;
-                case Key.D4: SetMode(AspectMode.Crop, true); break;
+                case Key.D2: SetMode(AspectMode.Crop, true); break;      // shown as "Fill"
+                case Key.D3: SetMode(AspectMode.Original, true); break;
+                case Key.D4: SetMode(AspectMode.Fill, true); break;      // shown as "Stretch"
+                case Key.D5: SetMode(AspectMode.Wide, true); break;
+                case Key.OemOpenBrackets: bright.Value = Math.Max(-100, bright.Value - 10); break;
+                case Key.OemCloseBrackets: bright.Value = Math.Min(100, bright.Value + 10); break;
                 case Key.F:
                 case Key.F11:
                     ToggleFullscreen(); break;

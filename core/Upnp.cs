@@ -64,7 +64,7 @@ namespace Beam
                 .Append("<dlna:X_DLNADOC>DMR-1.50</dlna:X_DLNADOC>")
                 .Append("<deviceType>").Append(Device).Append("</deviceType>")
                 .Append("<friendlyName>").Append(Esc(name)).Append("</friendlyName>")
-                .Append("<manufacturer>Beam</manufacturer><modelName>Beam Receiver</modelName><modelNumber>1</modelNumber>")
+                .Append("<manufacturer>Beam Cast</manufacturer><modelName>Beam Cast Receiver</modelName><modelNumber>1</modelNumber>")
                 .Append("<UDN>uuid:").Append(uuid).Append("</UDN><serviceList>");
             foreach (string s in Services)
             {
