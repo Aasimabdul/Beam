@@ -11,8 +11,8 @@ android {
         applicationId = "com.beam.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.2"
     }
 
     // Release signing comes from environment variables (set by the Release workflow from repo secrets).
@@ -48,4 +48,7 @@ android {
     }
 }
 
-// No dependencies: framework APIs only, for the smallest APK and lowest RAM.
+dependencies {
+    // VLC/FFmpeg-backed playback for MKV and broad audio/video codec support.
+    implementation("org.videolan.android:libvlc-all:3.6.5")
+}
