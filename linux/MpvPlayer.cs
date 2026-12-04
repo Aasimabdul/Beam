@@ -35,7 +35,13 @@ internal sealed class MpvPlayer : IPlayer, IDisposable
             CreateNoWindow = true
         };
         start.ArgumentList.Add("--idle=yes");
+        // Keep the Beam receiver window visible at startup instead of showing an empty mpv window.
+        // mpv opens its own playback window only when a cast actually starts.
+        start.ArgumentList.Add("--force-window=no");
+        start.ArgumentList.Add("--title=Beam Media");
         start.ArgumentList.Add("--input-terminal=no");
+        start.ArgumentList.Add("--no-terminal");
+        start.ArgumentList.Add("--really-quiet");
         start.ArgumentList.Add("--no-config");
         start.ArgumentList.Add("--input-ipc-server=" + socketPath);
         process = Process.Start(start) ?? throw new InvalidOperationException("Could not start mpv.");
