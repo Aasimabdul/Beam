@@ -9,7 +9,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>Beam</AssemblyName>
     <RootNamespace>Beam</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.2.1</Version>
     <ApplicationIcon>beam.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Optimize>true</Optimize>
