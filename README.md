@@ -48,7 +48,7 @@ Same idea on a PC: a single `windows/` project, built to one **Beam.exe** (about
 - Home screen says **Ready to cast** with the steps; **Settings** has the receiver name, picture mode, full-screen and start-with-Windows. Closing the window keeps Beam in the tray.
 - Picture modes while playing (press **V**, or **1 2 3 4**): **Fit**, **Fill**, **16:9**, **Crop**.
 - Keys: Space pause, ← → jump 10 s, ↑ ↓ volume, M mute, F full screen, Esc stop.
-- Playback uses Windows' built-in media stack, so H.264 MP4 is the safe format. MKV/HEVC/etc. depend on codecs installed on the PC.
+- Playback uses the VLC engine bundled with the installer for broader format support. The player has **Audio** and **Subtitles** menus: choose an embedded audio/subtitle track or load an external `.srt`, `.ass`, `.ssa`, `.vtt` or `.sub` file. Subtitles are auto-detected when available.
 - The first run asks Windows Firewall for permission: allow **Private networks**. If a sender sets a media URI but omits the separate DLNA Play command, Beam now starts playback when the media opens; an explicit Pause command still pauses it.
 - Not code-signed, so SmartScreen may warn once: *More info → Run anyway*.
 - Phones need a DLNA sender app (VLC, BubbleUPnP, LocalCast, Web Video Caster…). YouTube/Chrome use Google Cast, which Beam does not speak.
