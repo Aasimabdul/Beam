@@ -39,7 +39,7 @@ namespace Beam
         public UpnpDevice Device;
         public bool Quitting;
 
-        private readonly LibVLC vlc = new LibVLC("--no-video-title-show");
+        private readonly LibVLC vlc = new LibVLC("--no-video-title-show", "--sub-autodetect-file");
         private readonly MediaPlayer media = new MediaPlayer(vlc);
         private readonly VideoView videoView = new VideoView();
         private readonly Image pic = new Image { Visibility = Visibility.Collapsed };
@@ -746,7 +746,7 @@ namespace Beam
                 }
             }
             catch (Exception) { }
-            if (menu.Items.Count == 1) menu.Items.Add(new MenuItem { Header = "No subtitle tracks in this stream", IsEnabled = false });
+            if (menu.Items.Count == 2) menu.Items.Add(new MenuItem { Header = "No subtitle tracks in this stream", IsEnabled = false });
             menu.PlacementTarget = subtitleBtn;
             menu.IsOpen = true;
         }
