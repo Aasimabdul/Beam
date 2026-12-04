@@ -44,6 +44,7 @@ namespace Beam
         private readonly VideoView videoView = new VideoView();
         private readonly Image pic = new Image { Visibility = Visibility.Collapsed };
         private readonly Grid stage = new Grid { ClipToBounds = true, Background = Brushes.Black };
+        private readonly Grid videoOverlay = new Grid { ClipToBounds = true, Background = Brushes.Transparent };
         private readonly TextBlock noteGlyph = new TextBlock { Text = "♫", FontSize = 140, Foreground = new SolidColorBrush(Color.FromRgb(0x2D, 0xD4, 0xBF)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
         private readonly TextBlock titleText = new TextBlock { Foreground = Brushes.White, FontSize = 18, Margin = new Thickness(20, 14, 20, 0), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
         private readonly TextBlock toast = new TextBlock { Foreground = Brushes.White, FontSize = 26, Padding = new Thickness(22, 10, 22, 10) };
@@ -182,16 +183,17 @@ namespace Beam
             bar.Child = barContent;
 
             toastBox.Child = toast;
+            videoOverlay.Children.Add(pic);
+            videoOverlay.Children.Add(noteGlyph);
+            videoOverlay.Children.Add(titleText);
+            videoOverlay.Children.Add(errorText);
+            videoOverlay.Children.Add(toastBox);
+            videoOverlay.Children.Add(bar);
+            videoView.Content = videoOverlay;
             stage.Children.Add(videoView);
-            stage.Children.Add(pic);
-            stage.Children.Add(noteGlyph);
 
             var root = new Grid { Background = Brushes.Black };
             root.Children.Add(stage);
-            root.Children.Add(titleText);
-            root.Children.Add(errorText);
-            root.Children.Add(toastBox);
-            root.Children.Add(bar);
             Content = root;
 
             var menu = new ContextMenu();
@@ -556,14 +558,12 @@ namespace Beam
             pic.Source = null;
             if (k == "image")
             {
-                videoView.Visibility = Visibility.Collapsed;
                 pic.Visibility = Visibility.Visible;
                 LoadImage(u, gen);
             }
             else
             {
                 pic.Visibility = Visibility.Collapsed;
-                videoView.Visibility = Visibility.Visible;
                 try
                 {
                     var vlcMedia = new Media(vlc, new Uri(u));
