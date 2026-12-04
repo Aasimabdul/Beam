@@ -82,6 +82,11 @@ namespace Beam
         private bool syncing;
         private AspectMode mode = AspectMode.Fit;
 
+        static PlayerWindow()
+        {
+            Core.Initialize();
+        }
+
         public PlayerWindow(Settings cfg)
         {
             this.cfg = cfg;
@@ -280,7 +285,7 @@ namespace Beam
         private void ApplyLayout()
         {
             double sw = stage.ActualWidth, sh = stage.ActualHeight;
-            Fit(media, sw, sh);
+            Fit(videoView, sw, sh);
             Fit(pic, sw, sh);
         }
 
