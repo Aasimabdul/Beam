@@ -72,20 +72,19 @@ jobs:
             out/Beam.exe
             out/Beam-Setup.exe
 
+      - name: Package portable Windows bundle
+        shell: pwsh
+        run: Compress-Archive -Path out/* -DestinationPath Beam-windows-portable.zip -Force
+
       - name: Publish latest Windows build (pre-release)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp out/Beam.exe Beam-windows.exe
           cp out/Beam-Setup.exe Beam-Setup.exe
-          gh release create v0.2.1 Beam-Setup.exe Beam-windows.exe \
-            --title "Beam v0.2.1 for Windows" \
-            --notes "Beam v0.2.1. Recommended: download Beam-Setup.exe and run it to install Beam to your local disk. It adds a Start Menu shortcut and optionally a desktop shortcut. Portable executable also included. Windows 10/11; .NET Framework 4.8 is built in. Not code-signed, so SmartScreen may warn: More info, Run anyway." \
-            --target "$GITHUB_SHA"
           gh release delete latest-windows --cleanup-tag --yes || true
-          gh release create latest-windows Beam-Setup.exe Beam-windows.exe --prerelease \
+          gh release create latest-windows Beam-Setup.exe Beam-windows-portable.zip --prerelease \
             --title "Beam for Windows (latest build)" \
-            --notes "Auto-built from main. Recommended: download Beam-Setup.exe and run it to install Beam to your local disk. It adds a Start Menu shortcut and optionally a desktop shortcut. Portable executable also included. Windows 10/11; .NET Framework 4.8 is built in. Not code-signed, so SmartScreen may warn: More info, Run anyway." \
+            --notes "Auto-built from main. Recommended: download Beam-Setup.exe and run it to install Beam to your local disk. It bundles VLC playback, Audio/Subtitles track menus, and Start Menu shortcut. Portable ZIP includes required runtime files. Windows 10/11. Not code-signed, so SmartScreen may warn: More info, Run anyway." \
             --target "$GITHUB_SHA"
