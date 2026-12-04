@@ -9,6 +9,8 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using LibVLCSharp.Shared;
+using LibVLCSharp.WPF;
 
 namespace Beam
 {
@@ -36,13 +38,9 @@ namespace Beam
         public UpnpDevice Device;
         public bool Quitting;
 
-        private readonly MediaElement media = new MediaElement
-        {
-            LoadedBehavior = MediaState.Manual,
-            UnloadedBehavior = MediaState.Manual,
-            ScrubbingEnabled = true,
-            Stretch = Stretch.Uniform,
-        };
+        private readonly LibVLC vlc = new LibVLC("--no-video-title-show");
+        private readonly MediaPlayer media = new MediaPlayer(vlc);
+        private readonly VideoView videoView = new VideoView();
         private readonly Image pic = new Image { Visibility = Visibility.Collapsed };
         private readonly Grid stage = new Grid { ClipToBounds = true, Background = Brushes.Black };
         private readonly TextBlock noteGlyph = new TextBlock { Text = "♫", FontSize = 140, Foreground = new SolidColorBrush(Color.FromRgb(0x2D, 0xD4, 0xBF)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
@@ -56,6 +54,8 @@ namespace Beam
         private readonly Button stopBtn = new Button { Content = "■" };
         private readonly Button muteBtn = new Button { Content = "🔊" };
         private readonly Button modeBtn = new Button { MinWidth = 64 };
+        private readonly Button audioTrackBtn = new Button { Content = "Audio", MinWidth = 56 };
+        private readonly Button subtitleBtn = new Button { Content = "Subtitles", MinWidth = 70 };
         private readonly Button fsBtn = new Button { Content = "⛶" };
         private readonly Slider seek = new Slider { Minimum = 0, Maximum = 1, IsMoveToPointEnabled = true, Margin = new Thickness(0, 0, 0, 6) };
         private readonly Slider volume = new Slider { Minimum = 0, Maximum = 100, Width = 110, IsMoveToPointEnabled = true, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
@@ -99,6 +99,7 @@ namespace Beam
             Height = 540;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             ShowInTaskbar = true;
+            videoView.MediaPlayer = media;
             Build();
             Wire();
             ApplyVolume();
@@ -142,7 +143,7 @@ namespace Beam
         private void Build()
         {
             ControlTemplate tpl = FlatButton();
-            StyleButton(playBtn, tpl); StyleButton(stopBtn, tpl); StyleButton(muteBtn, tpl); StyleButton(modeBtn, tpl); StyleButton(fsBtn, tpl);
+            StyleButton(playBtn, tpl); StyleButton(stopBtn, tpl); StyleButton(muteBtn, tpl); StyleButton(modeBtn, tpl); StyleButton(audioTrackBtn, tpl); StyleButton(subtitleBtn, tpl); StyleButton(fsBtn, tpl);
             modeBtn.FontSize = 16;
             modeBtn.ToolTip = "Picture: Fit / Fill / 16:9 / Crop  (V)";
             fsBtn.ToolTip = "Full screen  (F)";
@@ -160,6 +161,8 @@ namespace Beam
             var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
             right.Children.Add(muteBtn);
             right.Children.Add(volume);
+            right.Children.Add(audioTrackBtn);
+            right.Children.Add(subtitleBtn);
             right.Children.Add(modeBtn);
             right.Children.Add(fsBtn);
 
@@ -178,7 +181,7 @@ namespace Beam
             bar.Child = barContent;
 
             toastBox.Child = toast;
-            stage.Children.Add(media);
+            stage.Children.Add(videoView);
             stage.Children.Add(pic);
             stage.Children.Add(noteGlyph);
 
@@ -218,6 +221,8 @@ namespace Beam
             stopBtn.Click += delegate { UserStop(); };
             muteBtn.Click += delegate { UserMute(); };
             modeBtn.Click += delegate { SetMode(Aspect.Next(mode), true); };
+            audioTrackBtn.Click += delegate { ShowAudioTracks(); };
+            subtitleBtn.Click += delegate { ShowSubtitleTracks(); };
             fsBtn.Click += delegate { ToggleFullscreen(); };
 
             seek.PreviewMouseLeftButtonDown += delegate { draggingSeek = true; };
@@ -241,13 +246,9 @@ namespace Beam
                 if (Device != null) Device.OnVolumeChanged();
             };
 
-            media.MediaOpened += delegate { OnOpened(); };
-            media.MediaEnded += delegate { OnEnded(); };
-            media.MediaFailed += delegate(object s, ExceptionRoutedEventArgs e)
-            {
-                string why = e.ErrorException == null ? "" : e.ErrorException.Message;
-                Fail("Windows can't play this file" + (why.Length > 0 ? ": " + why : "") + ".\nTry an MP4 (H.264) or install the codec for this format.");
-            };
+            media.Playing += delegate { Dispatcher.BeginInvoke(new Action(OnOpened)); };
+            media.EndReached += delegate { Dispatcher.BeginInvoke(new Action(OnEnded)); };
+            media.EncounteredError += delegate { Dispatcher.BeginInvoke(new Action(delegate { Fail("VLC could not decode this media. Try another stream or file format."); })); };
 
             ticker.Tick += delegate { Tick(); };
             hideBar.Tick += delegate { hideBar.Stop(); if (playing || kind == "image") HideBar(); };
@@ -309,8 +310,6 @@ namespace Beam
                     break;
                 default: st = Stretch.Uniform; break;
             }
-            var me = el as MediaElement;
-            if (me != null) me.Stretch = st;
             var im = el as Image;
             if (im != null) im.Stretch = st;
             el.Width = w;
@@ -409,6 +408,8 @@ namespace Beam
             muteBtn.Content = mute || vol == 0 ? "🔇" : "🔊";
             playBtn.IsEnabled = kind != "image";
             seek.IsEnabled = kind != "image";
+            audioTrackBtn.IsEnabled = kind != "image";
+            subtitleBtn.IsEnabled = kind == "video";
             seek.Visibility = kind == "image" ? Visibility.Collapsed : Visibility.Visible;
             timeText.Visibility = kind == "image" ? Visibility.Collapsed : Visibility.Visible;
         }
@@ -451,7 +452,7 @@ namespace Beam
 
         private double PositionNow()
         {
-            try { return opened ? media.Position.TotalMilliseconds : Interlocked.Read(ref pos); }
+            try { return opened ? media.Time : Interlocked.Read(ref pos); }
             catch (Exception) { return Interlocked.Read(ref pos); }
         }
 
@@ -554,18 +555,18 @@ namespace Beam
             pic.Source = null;
             if (k == "image")
             {
-                media.Visibility = Visibility.Collapsed;
+                videoView.Visibility = Visibility.Collapsed;
                 pic.Visibility = Visibility.Visible;
                 LoadImage(u, gen);
             }
             else
             {
                 pic.Visibility = Visibility.Collapsed;
-                media.Visibility = Visibility.Visible;
+                videoView.Visibility = Visibility.Visible;
                 try
                 {
-                    media.Source = new Uri(u);
-                    media.Pause();
+                    var vlcMedia = new Media(vlc, new Uri(u));
+                    media.Play(vlcMedia);
                 }
                 catch (Exception e)
                 {
@@ -592,7 +593,7 @@ namespace Beam
         {
             wantPlay = true;
             if (kind == "image" || uri.Length == 0) return;
-            try { media.Play(); }
+            try { if (media.Media == null || !media.IsPlaying) media.Play(); }
             catch (Exception) { Fail("Can't start playback"); return; }
             playing = true;
             ticker.Start();
@@ -605,7 +606,7 @@ namespace Beam
         {
             wantPlay = false;
             if (uri.Length == 0) return;
-            try { media.Pause(); } catch (Exception) { }
+            try { media.SetPause(true); } catch (Exception) { }
             playing = false;
             ticker.Stop();
             Power.Release();
@@ -629,7 +630,7 @@ namespace Beam
             if (kind == "image") return;
             if (opened)
             {
-                try { media.Position = TimeSpan.FromMilliseconds(ms); }
+                try { media.Time = ms; }
                 catch (Exception) { }
             }
             else pendingSeek = ms;
@@ -640,7 +641,7 @@ namespace Beam
         private void ApplyVolume()
         {
             double f = mute ? 0 : vol / 100.0;
-            try { media.Volume = f; } catch (Exception) { }
+            try { media.Volume = (int)Math.Round(f * 100); media.Mute = mute; } catch (Exception) { }
             syncing = true;
             volume.Value = vol;
             syncing = false;
@@ -655,8 +656,7 @@ namespace Beam
             Power.Release();
             try
             {
-                media.Close();
-                media.Source = null;
+                media.Stop();
             }
             catch (Exception) { }
             pic.Source = null;
@@ -675,10 +675,64 @@ namespace Beam
             }
         }
 
+
+        private void ShowAudioTracks()
+        {
+            var menu = new ContextMenu();
+            try
+            {
+                var tracks = media.AudioTrackDescription;
+                if (tracks != null)
+                {
+                    foreach (var track in tracks)
+                    {
+                        var item = new MenuItem { Header = track.Name, IsCheckable = true, IsChecked = media.AudioTrack == track.Id };
+                        int id = track.Id;
+                        string label = track.Name;
+                        item.Click += delegate { media.SetAudioTrack(id); Toast("Audio: " + label); };
+                        menu.Items.Add(item);
+                    }
+                }
+            }
+            catch (Exception) { }
+            if (menu.Items.Count == 0) menu.Items.Add(new MenuItem { Header = "No selectable audio tracks", IsEnabled = false });
+            menu.PlacementTarget = audioTrackBtn;
+            menu.IsOpen = true;
+        }
+
+        private void ShowSubtitleTracks()
+        {
+            var menu = new ContextMenu();
+            var off = new MenuItem { Header = "Off", IsCheckable = true, IsChecked = media.Spu == -1 };
+            off.Click += delegate { media.SetSpu(-1); Toast("Subtitles off"); };
+            menu.Items.Add(off);
+            try
+            {
+                var tracks = media.SpuDescription;
+                if (tracks != null)
+                {
+                    foreach (var track in tracks)
+                    {
+                        if (track.Id < 0) continue;
+                        var item = new MenuItem { Header = track.Name, IsCheckable = true, IsChecked = media.Spu == track.Id };
+                        int id = track.Id;
+                        string label = track.Name;
+                        item.Click += delegate { media.SetSpu(id); Toast("Subtitle: " + label); };
+                        menu.Items.Add(item);
+                    }
+                }
+            }
+            catch (Exception) { }
+            if (menu.Items.Count == 1) menu.Items.Add(new MenuItem { Header = "No subtitle tracks in this stream", IsEnabled = false });
+            menu.PlacementTarget = subtitleBtn;
+            menu.IsOpen = true;
+        }
+
         private void OnOpened()
         {
             opened = true;
-            if (media.NaturalDuration.HasTimeSpan) Interlocked.Exchange(ref dur, (long)media.NaturalDuration.TimeSpan.TotalMilliseconds);
+            long length = media.Length;
+            if (length > 0) Interlocked.Exchange(ref dur, length);
             long d = Interlocked.Read(ref dur);
             seek.Maximum = d > 0 ? d : 1;
             timeText.Text = Upnp.Fmt(Interlocked.Read(ref pos)) + " / " + Upnp.Fmt(d);
@@ -686,12 +740,18 @@ namespace Beam
             ApplyLayout();
             if (pendingSeek >= 0)
             {
-                try { media.Position = TimeSpan.FromMilliseconds(pendingSeek); } catch (Exception) { }
+                try { media.Time = pendingSeek; } catch (Exception) { }
                 Interlocked.Exchange(ref pos, pendingSeek);
                 pendingSeek = -1;
             }
             if (Device != null) Device.OnMediaReady();
-            if (wantPlay) DoPlay();
+            if (wantPlay)
+            {
+                playing = true;
+                ticker.Start();
+                Power.Keep();
+                UpdateButtons();
+            }
         }
 
         private void OnEnded()
