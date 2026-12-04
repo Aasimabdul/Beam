@@ -37,9 +37,18 @@ jobs:
         shell: pwsh
         run: |
           choco install innosetup --no-progress -y
-          $iscc = Get-Command iscc.exe -ErrorAction SilentlyContinue
-          if (-not $iscc) { throw 'Inno Setup compiler was not found on PATH' }
-          & $iscc.Source windows/Beam.iss
+          $candidates = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles(x86)}\Inno Setup 5\ISCC.exe"
+          )
+          $isccPath = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $isccPath) {
+            $found = Get-ChildItem "${env:ProgramFiles(x86)}" -Filter ISCC.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { $isccPath = $found.FullName }
+          }
+          if (-not $isccPath) { throw 'Inno Setup compiler was not found' }
+          & $isccPath windows/Beam.iss
           if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed' }
 
       - name: Exe size
