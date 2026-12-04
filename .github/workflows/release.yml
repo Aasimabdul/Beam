@@ -3,7 +3,16 @@ name: Release
 # Push a tag like v0.1.0 to build Android + Windows + Linux and publish them on the Releases page.
 on:
   push:
+    branches: [main]
     tags: ['v*']
+    paths:
+      - 'app/**'
+      - 'windows/**'
+      - 'linux/**'
+      - 'core/**'
+      - 'tests/**'
+      - 'README.md'
+      - '.github/workflows/**'
   workflow_dispatch:
     inputs:
       version:
@@ -14,10 +23,11 @@ permissions:
   contents: write
 
 env:
-  TAG: ${{ github.event.inputs.version || github.ref_name }}
+  TAG: ${{ github.event.inputs.version || (github.ref_type == 'tag' && github.ref_name) || 'v0.2.2' }}
 
 jobs:
   android:
+    if: github.event_name != 'push' || github.ref_type == 'tag' || contains(github.event.head_commit.message, '[release]')
     runs-on: ubuntu-latest
     outputs:
       stable_key: ${{ steps.key.outputs.stable }}
@@ -69,6 +79,7 @@ jobs:
           path: Beam-*.apk
 
   windows:
+    if: github.event_name != 'push' || github.ref_type == 'tag' || contains(github.event.head_commit.message, '[release]')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -79,20 +90,38 @@ jobs:
         env:
           BEAM_SKIP_LIVE: '1'
         run: dotnet run --project tests -c Release
-      - name: Build Beam.exe
+      - name: Build Beam.exe and VLC runtime
         run: dotnet build windows/Beam/Beam.csproj -c Release -o out
-      - name: Name the exe
-        shell: bash
-        run: cp out/Beam.exe "Beam-${TAG}-windows.exe"
+      - name: Build disk installer
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          $candidates = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles(x86)}\Inno Setup 5\ISCC.exe"
+          )
+          $isccPath = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $isccPath) { throw 'Inno Setup compiler was not found' }
+          & $isccPath windows/Beam.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed' }
+      - name: Package Windows assets
+        shell: pwsh
+        run: |
+          Copy-Item out/Beam.exe "Beam-$env:TAG-windows.exe"
+          Copy-Item out/Beam-Setup.exe "Beam-$env:TAG-windows-setup.exe"
+          Compress-Archive -Path out/* -DestinationPath "Beam-$env:TAG-windows-portable.zip" -Force
       - uses: actions/upload-artifact@v4
         with:
           name: Beam-windows
-          path: Beam-*-windows.exe
+          path: Beam-*-windows*
 
   linux:
+    if: github.event_name != 'push' || github.ref_type == 'tag' || contains(github.event.head_commit.message, '[release]')
     uses: ./.github/workflows/linux-desktop.yml
 
   publish:
+    if: github.event_name != 'push' || github.ref_type == 'tag' || contains(github.event.head_commit.message, '[release]')
     needs: [android, windows, linux]
     runs-on: ubuntu-latest
     steps:
@@ -107,20 +136,23 @@ jobs:
           mkdir out
           find assets -type f -exec cp {} out/ \;
           cd out
-          for f in beam-linux-x64.tar.gz; do [ -f "$f" ] && mv "$f" "Beam-${TAG}-linux-x64.tar.gz"; done
+          [ ! -f beam-linux-x64.tar.gz ] || mv beam-linux-x64.tar.gz "Beam-${TAG}-linux-x64.tar.gz"
+          [ ! -f Beam-x86_64.AppImage ] || mv Beam-x86_64.AppImage "Beam-${TAG}-linux-x86_64.AppImage"
+          [ ! -f beam_0.2.2_amd64.deb ] || mv beam_0.2.2_amd64.deb "Beam-${TAG}-linux-amd64.deb"
+          [ ! -f beam-0.2.2-1.x86_64.rpm ] || mv beam-0.2.2-1.x86_64.rpm "Beam-${TAG}-linux-x86_64.rpm"
           NOTE=""
           if [ "$STABLE" != "yes" ]; then
             NOTE=$'\n\nAndroid note: this APK is signed with a one-off key, so a later Beam release cannot install over it (uninstall first).'
           fi
           cat > ../notes.md <<EOF
-          First Beam release: a tiny offline DLNA/UPnP receiver. No cloud, no account.
+          Beam ${TAG}: cross-platform local DLNA/UPnP receiver with VLC playback on Android and Windows, and mpv/FFmpeg playback on Linux. No cloud, no account.
 
           **How to use:** open Beam (Home shows *Ready to cast*), then cast from VLC, BubbleUPnP, Windows (Cast to device) or any DLNA app. Name, picture mode and other options are on the Settings tab.
 
           - **Android:** Beam-${TAG}.apk
-          - **Windows 10/11:** Beam-${TAG}-windows.exe (single file, not code-signed: SmartScreen may warn, choose More info, Run anyway; allow Private networks in the Firewall prompt)
+          - **Windows 10/11:** Beam-${TAG}-windows-setup.exe (recommended installable setup, includes VLC runtime) and Beam-${TAG}-windows-portable.zip (portable bundle; not code-signed, so SmartScreen may warn)
           - **Linux:** .AppImage, .deb, .rpm or .tar.gz (needs mpv installed)
 
-          Chrome's own Cast button is not supported (it needs a Google licence); use a DLNA app.$NOTE
+          MKV, MP4, WebM, MP3, FLAC, AAC, OGG and WAV are supported by the VLC/mpv playback engines, subject to source stream and platform decoder limitations. Chrome's own Cast button is not supported (it needs a Google licence); use a DLNA app.$NOTE
           EOF
           gh release create "$TAG" * --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Beam ${TAG}" --notes-file ../notes.md
