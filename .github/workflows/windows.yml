@@ -29,6 +29,15 @@ jobs:
       - name: Build Beam.exe (.NET Framework 4.8, WPF)
         run: dotnet build windows/Beam/Beam.csproj -c Release -o out
 
+      - name: Build click-to-install setup
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          $iscc = Get-ChildItem 'C:\Program Files (x86)\Inno Setup' -Filter ISCC.exe -Recurse | Select-Object -First 1
+          if (-not $iscc) { throw 'Inno Setup compiler was not found' }
+          & $iscc.FullName windows/Beam.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed' }
+
       - name: Exe size
         shell: bash
         run: ls -l out
@@ -36,7 +45,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Beam-windows
-          path: out/Beam.exe
+          path: |
+            out/Beam.exe
+            out/Beam-Setup.exe
 
       - name: Publish latest Windows build (pre-release)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -45,8 +56,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp out/Beam.exe Beam-windows.exe
+          cp out/Beam-Setup.exe Beam-Setup.exe
           gh release delete latest-windows --cleanup-tag --yes || true
-          gh release create latest-windows Beam-windows.exe --prerelease \
+          gh release create latest-windows Beam-Setup.exe Beam-windows.exe --prerelease \
             --title "Beam for Windows (latest build)" \
-            --notes "Auto-built from main. Single Beam.exe, needs nothing installed on Windows 10/11 (.NET Framework 4.8 is built in). Not code-signed, so SmartScreen may warn: More info, Run anyway." \
+            --notes "Auto-built from main. Recommended: download Beam-Setup.exe and double-click to install Beam, add a Start Menu shortcut, and optionally launch it. Portable Beam-windows.exe is also included. Windows 10/11; .NET Framework 4.8 is built in. Not code-signed, so SmartScreen may warn: More info, Run anyway." \
             --target "$GITHUB_SHA"
