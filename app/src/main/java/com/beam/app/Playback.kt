@@ -211,7 +211,9 @@ object Playback : UpnpDevice.Player {
         dur = 0
         videoW = 0
         videoH = 0
-        wantPlay = false
+        // Some DLNA senders set the URI but omit the follow-up Play SOAP action.
+        // Start automatically when media is loaded; an explicit Pause still cancels this.
+        wantPlay = true
         pendingSeek = -1
         info("Loading: $title")
         uiWanted = k != "audio"
