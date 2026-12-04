@@ -1,5 +1,5 @@
 #define AppName "Beam"
-#define AppVersion "0.1.1"
+#define AppVersion "0.2.1"
 #define AppPublisher "Aasimabdul"
 #define AppExeName "Beam.exe"
 
@@ -27,7 +27,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"; Flags: unchecked
 
 [Files]
-Source: "..\out\Beam.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\out\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\Beam"; Filename: "{app}\{#AppExeName}"
