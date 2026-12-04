@@ -46,13 +46,16 @@ jobs:
       - name: Build click-to-install setup
         shell: pwsh
         run: |
-          choco install innosetup --no-progress -y
           $candidates = @(
             "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
             "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
             "${env:ProgramFiles(x86)}\Inno Setup 5\ISCC.exe"
           )
           $isccPath = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $isccPath) {
+            choco install innosetup --no-progress -y
+            $isccPath = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
           if (-not $isccPath) {
             $found = Get-ChildItem "${env:ProgramFiles(x86)}" -Filter ISCC.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($found) { $isccPath = $found.FullName }
