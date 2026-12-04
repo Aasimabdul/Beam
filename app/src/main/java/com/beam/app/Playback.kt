@@ -240,14 +240,8 @@ object Playback : UpnpDevice.Player {
                         VLCMediaPlayer.Event.Playing -> {
                             prepared = true
                             dur = m.length.coerceAtLeast(0L)
-                            if (kind == "video") {
-                                val track = m.videoTracks?.firstOrNull { it.id >= 0 }
-                                if (track != null) {
-                                    videoW = track.width
-                                    videoH = track.height
-                                    if (videoW > 0 && videoH > 0) ui?.onVideoSize(videoW, videoH)
-                                }
-                            }
+                            // LibVLC exposes track metadata separately from the video output.
+                            // Keep the SurfaceView at its normal size until Android reports dimensions.
                             applyVolume()
                             if (pendingSeek >= 0) {
                                 m.time = pendingSeek
