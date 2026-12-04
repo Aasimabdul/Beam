@@ -18,6 +18,8 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="LibVLCSharp.WPF" Version="3.9.3" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.21" />
     <Compile Include="..\..\core\*.cs" Link="Core\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
