@@ -40,7 +40,7 @@ namespace Beam
         public bool Quitting;
 
         private readonly LibVLC vlc = new LibVLC("--no-video-title-show", "--sub-autodetect-file");
-        private readonly MediaPlayer media = new MediaPlayer(vlc);
+        private readonly LibVLCSharp.Shared.MediaPlayer media = new LibVLCSharp.Shared.MediaPlayer(vlc);
         private readonly VideoView videoView = new VideoView();
         private readonly Image pic = new Image { Visibility = Visibility.Collapsed };
         private readonly Grid stage = new Grid { ClipToBounds = true, Background = Brushes.Black };
