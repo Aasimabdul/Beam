@@ -3,6 +3,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
+using Microsoft.Win32;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -703,6 +704,28 @@ namespace Beam
         private void ShowSubtitleTracks()
         {
             var menu = new ContextMenu();
+            var loadExternal = new MenuItem { Header = "Load subtitle file…" };
+            loadExternal.Click += delegate
+            {
+                var dialog = new OpenFileDialog
+                {
+                    Title = "Choose a subtitle file",
+                    Filter = "Subtitle files (*.srt;*.ass;*.ssa;*.vtt;*.sub)|*.srt;*.ass;*.ssa;*.vtt;*.sub|All files (*.*)|*.*",
+                    CheckFileExists = true
+                };
+                if (dialog.ShowDialog(this) == true)
+                {
+                    try
+                    {
+                        if (media.AddSlave(MediaSlaveType.Subtitle, new Uri(dialog.FileName).AbsoluteUri, true) == 0)
+                            Toast("Subtitle loaded");
+                        else
+                            Toast("Couldn't load that subtitle file");
+                    }
+                    catch (Exception) { Toast("Couldn't load that subtitle file"); }
+                }
+            };
+            menu.Items.Add(loadExternal);
             var off = new MenuItem { Header = "Off", IsCheckable = true, IsChecked = media.Spu == -1 };
             off.Click += delegate { media.SetSpu(-1); Toast("Subtitles off"); };
             menu.Items.Add(off);
