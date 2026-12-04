@@ -158,4 +158,11 @@ jobs:
 
           MKV, MP4, WebM, MP3, FLAC, AAC, OGG and WAV are supported by the VLC/mpv playback engines, subject to source stream and platform decoder limitations. Chrome's own Cast button is not supported (it needs a Google licence); use a DLNA app.$NOTE
           EOF
-          gh release create "$TAG" * --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Beam ${TAG}" --notes-file ../notes.md
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release delete-asset "$TAG" beam --repo "$GITHUB_REPOSITORY" --yes || true
+            gh release delete-asset "$TAG" beam.desktop --repo "$GITHUB_REPOSITORY" --yes || true
+            gh release delete-asset "$TAG" control --repo "$GITHUB_REPOSITORY" --yes || true
+            gh release upload "$TAG" * --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" * --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Beam ${TAG}" --notes-file ../notes.md
+          fi
