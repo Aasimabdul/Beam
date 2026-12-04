@@ -6,7 +6,7 @@
 - Android and Windows use the VLC playback engine for broad MKV/video-container and audio-codec support.
 - Windows includes embedded audio/subtitle track selection and loading external subtitle files.
 - Linux keeps the Beam receiver window visible while waiting for a cast and uses mpv/FFmpeg for playback.
-- Release assets include Android APK, Windows installer and portable bundle, and Linux AppImage, Debian/RPM packages, and portable archive.
+- Release assets include Android APK, Windows installer and complete portable bundle, plus Linux AppImage, Debian/RPM packages, and portable archive. Download the installer/portable ZIP rather than the standalone Windows EXE if you need all VLC runtime files.
 
 A tiny, free, fully local **cast receiver** for Android phones, tablets and Android TV.
 Cast video, music or photos to it from another device on the same Wi-Fi and it plays them full-screen.
