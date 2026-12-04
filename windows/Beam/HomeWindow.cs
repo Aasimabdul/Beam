@@ -242,7 +242,7 @@ namespace Beam
             Button quit = Flat("Quit Beam", delegate { Quit(); });
             quit.HorizontalAlignment = HorizontalAlignment.Left;
             col.Children.Add(quit);
-            var ver = Text("Beam 0.1.0  ·  local DLNA receiver, no cloud, no account", 12, Muted, FontWeights.Normal);
+            var ver = Text("Beam 0.2.1  ·  local DLNA receiver, no cloud, no account", 12, Muted, FontWeights.Normal);
             ver.Margin = new Thickness(0, 16, 0, 0);
             col.Children.Add(ver);
             return col;
