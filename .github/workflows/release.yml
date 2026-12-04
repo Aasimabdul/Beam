@@ -95,13 +95,16 @@ jobs:
       - name: Build disk installer
         shell: pwsh
         run: |
-          choco install innosetup --no-progress -y
           $candidates = @(
             "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
             "${env:ProgramFiles}\Inno Setup 6\ISCC.exe",
             "${env:ProgramFiles(x86)}\Inno Setup 5\ISCC.exe"
           )
           $isccPath = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $isccPath) {
+            choco install innosetup --no-progress -y
+            $isccPath = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
           if (-not $isccPath) { throw 'Inno Setup compiler was not found' }
           & $isccPath windows/Beam.iss
           if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed' }
