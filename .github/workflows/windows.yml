@@ -16,8 +16,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  test-core:
     runs-on: windows-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
 
@@ -29,6 +30,15 @@ jobs:
         env:
           BEAM_SKIP_LIVE: '1'
         run: dotnet run --project tests -c Release
+
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
 
       - name: Build Beam.exe (.NET Framework 4.8, WPF)
         run: dotnet build windows/Beam/Beam.csproj -c Release -o out
