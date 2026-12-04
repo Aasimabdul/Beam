@@ -538,7 +538,9 @@ namespace Beam
             errorText.Visibility = Visibility.Collapsed;
             Interlocked.Exchange(ref pos, 0);
             Interlocked.Exchange(ref dur, 0);
-            wantPlay = false;
+            // Some DLNA senders set the URI but omit the follow-up Play SOAP action.
+            // Start when the media opens; an explicit Pause from the sender still cancels this.
+            wantPlay = true;
             pendingSeek = -1;
             seek.Value = 0;
             seek.Maximum = 1;
