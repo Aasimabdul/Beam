@@ -3,8 +3,9 @@ package com.beam.app
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
-import android.media.AudioAttributes
-import android.media.MediaPlayer
+import org.videolan.libvlc.LibVLC
+import org.videolan.libvlc.Media
+import org.videolan.libvlc.MediaPlayer as VLCMediaPlayer
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -19,7 +20,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * The playback side of the receiver: one Android MediaPlayer (video/audio) or one decoded picture at a time.
+ * VLC-backed playback for broad container/codec support (MKV, MP4, WebM, MP3, FLAC, AAC, OGG, WAV and more).
  * UPnP calls arrive on HTTP threads and are handed to the main thread; reads use cached values and never block.
  */
 object Playback : UpnpDevice.Player {
@@ -62,7 +63,8 @@ object Playback : UpnpDevice.Player {
     @Volatile private var mute = false
 
     private var holder: SurfaceHolder? = null
-    private var mp: MediaPlayer? = null
+    private var vlc: LibVLC? = null
+    private var mp: VLCMediaPlayer? = null
     private var prepared = false
     private var wantPlay = false
     private var pendingSeek = -1L
@@ -74,9 +76,10 @@ object Playback : UpnpDevice.Player {
             val m = mp
             if (m != null && prepared) {
                 try {
-                    pos = m.currentPosition.toLong()
+                    pos = m.time.coerceAtLeast(0L)
+                    dur = m.length.coerceAtLeast(0L)
                     if (m.isPlaying) main.postDelayed(this, 500)
-                } catch (e: IllegalStateException) {
+                } catch (_: Exception) {
                     // player was released meanwhile
                 }
             }
@@ -87,7 +90,7 @@ object Playback : UpnpDevice.Player {
         app = ctx.applicationContext
     }
 
-    fun isPlaying(): Boolean = try { mp?.isPlaying == true } catch (e: IllegalStateException) { false }
+    fun isPlaying(): Boolean = try { mp?.isPlaying == true } catch (_: Exception) { false }
 
     // ------------------------------------------------------------------ UpnpDevice.Player (any thread)
 
@@ -158,10 +161,21 @@ object Playback : UpnpDevice.Player {
 
     fun setSurface(h: SurfaceHolder?) {
         holder = h
+        attachSurface()
+    }
+
+    private fun attachSurface() {
+        val surfaceHolder = holder ?: return
+        val player = mp ?: return
         try {
-            mp?.setDisplay(h)
-        } catch (e: IllegalStateException) {
-            // released
+            val output = player.vlcVout
+            if (output.areViewsAttached()) output.detachViews()
+            if (surfaceHolder.surface?.isValid == true) {
+                output.setVideoSurface(surfaceHolder.surface, surfaceHolder)
+                output.attachViews()
+            }
+        } catch (_: Exception) {
+            // Surface can be recreated during rotation or when the player screen closes.
         }
     }
 
@@ -175,6 +189,8 @@ object Playback : UpnpDevice.Player {
         ui = null
         launcher = null
         onInfo = null
+        try { vlc?.release() } catch (_: Exception) { }
+        vlc = null
     }
 
     // ------------------------------------------------------------------ main-thread work
@@ -206,70 +222,91 @@ object Playback : UpnpDevice.Player {
 
     private fun prepare(u: String) {
         val g = gen
-        val m = MediaPlayer()
         try {
-            m.setWakeMode(app, PowerManager.PARTIAL_WAKE_LOCK)
-            m.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .build()
-            )
-            m.setDataSource(app, Uri.parse(u))
-            if (kind == "video") holder?.let { m.setDisplay(it) }
-            m.setOnPreparedListener { p ->
-                if (g != gen) return@setOnPreparedListener
-                prepared = true
-                dur = max(0, p.duration).toLong()
-                if (kind == "video") {
-                    videoW = p.videoWidth
-                    videoH = p.videoHeight
-                    if (videoW > 0) ui?.onVideoSize(videoW, videoH)
-                }
-                applyVolume()
-                if (pendingSeek >= 0) {
-                    p.seekTo(pendingSeek, MediaPlayer.SEEK_CLOSEST)
-                    pos = pendingSeek
-                    pendingSeek = -1
-                }
-                device?.onMediaReady()
-                if (wantPlay) startPlayback(p)
+            if (vlc == null) {
+                vlc = LibVLC(app, arrayListOf("--no-video-title-show", "--sub-autodetect-file", "--network-caching=1000"))
             }
-            m.setOnVideoSizeChangedListener { _, w, h ->
-                if (g == gen && w > 0 && h > 0) {
-                    videoW = w
-                    videoH = h
-                    ui?.onVideoSize(w, h)
-                }
-            }
-            m.setOnCompletionListener {
-                if (g != gen) return@setOnCompletionListener
-                wantPlay = false
-                pos = dur
-                main.removeCallbacks(ticker)
-                device?.onPlayerState("STOPPED")
-                info("Ready")
-                if (uiWanted) main.postDelayed({ if (g == gen) closeUi() }, 1500)
-            }
-            m.setOnErrorListener { _, what, _ ->
-                if (g == gen) fail("Can't play this (error $what)")
-                true
-            }
+            val engine = vlc ?: throw IllegalStateException("VLC engine could not start")
+            val m = VLCMediaPlayer(engine)
             mp = m
             prepared = false
-            m.prepareAsync()
+            m.setEventListener { event ->
+                main.post {
+                    if (g != gen || mp !== m) return@post
+                    when (event.type) {
+                        VLCMediaPlayer.Event.Opening -> info("Opening: $title")
+                        VLCMediaPlayer.Event.Playing -> {
+                            prepared = true
+                            dur = m.length.coerceAtLeast(0L)
+                            if (kind == "video") {
+                                val track = m.videoTracks?.firstOrNull { it.id >= 0 }
+                                if (track != null) {
+                                    videoW = track.width
+                                    videoH = track.height
+                                    if (videoW > 0 && videoH > 0) ui?.onVideoSize(videoW, videoH)
+                                }
+                            }
+                            applyVolume()
+                            if (pendingSeek >= 0) {
+                                m.time = pendingSeek
+                                pos = pendingSeek
+                                pendingSeek = -1
+                            }
+                            device?.onMediaReady()
+                            info("Playing: $title")
+                            main.removeCallbacks(ticker)
+                            main.post(ticker)
+                        }
+                        VLCMediaPlayer.Event.Paused -> {
+                            pos = m.time.coerceAtLeast(0L)
+                            main.removeCallbacks(ticker)
+                            info("Paused: $title")
+                        }
+                        VLCMediaPlayer.Event.TimeChanged -> {
+                            pos = m.time.coerceAtLeast(0L)
+                            dur = m.length.coerceAtLeast(0L)
+                        }
+                        VLCMediaPlayer.Event.LengthChanged -> dur = m.length.coerceAtLeast(0L)
+                        VLCMediaPlayer.Event.Vout -> attachSurface()
+                        VLCMediaPlayer.Event.EndReached -> {
+                            wantPlay = false
+                            pos = dur
+                            main.removeCallbacks(ticker)
+                            device?.onPlayerState("STOPPED")
+                            info("Ready")
+                            if (uiWanted) main.postDelayed({ if (g == gen) closeUi() }, 1500)
+                        }
+                        VLCMediaPlayer.Event.EncounteredError -> fail("Can't play this media. Try another stream or file.")
+                        VLCMediaPlayer.Event.Stopped -> {
+                            if (!wantPlay) main.removeCallbacks(ticker)
+                        }
+                    }
+                }
+            }
+            val media = Media(engine, Uri.parse(u)).apply {
+                setHWDecoderEnabled(true, false)
+                addOption(":network-caching=1000")
+                addOption(":http-reconnect")
+                if (kind == "video") addOption(":sub-autodetect-file")
+            }
+            m.media = media
+            media.release()
+            attachSurface()
+            m.volume = if (mute) 0 else vol
+            m.play()
         } catch (e: Exception) {
-            try { m.release() } catch (x: Exception) { }
+            mp?.release()
             mp = null
+            prepared = false
             fail("Can't play this: ${e.message ?: "unknown error"}")
         }
     }
 
-    private fun startPlayback(m: MediaPlayer) {
+    private fun startPlayback(m: VLCMediaPlayer) {
         try {
-            m.start()
-        } catch (e: IllegalStateException) {
-            fail("Can't start playback")
+            if (!m.isPlaying) m.play()
+        } catch (e: Exception) {
+            fail("Can't start playback: ${e.message ?: "unknown error"}")
             return
         }
         main.removeCallbacks(ticker)
@@ -281,7 +318,7 @@ object Playback : UpnpDevice.Player {
         wantPlay = false
         val m = mp
         if (m != null && prepared) {
-            try { if (m.isPlaying) m.pause() } catch (e: IllegalStateException) { }
+            try { if (m.isPlaying) m.pause() } catch (_: Exception) { }
         }
         main.removeCallbacks(ticker)
         info("Paused: $title")
@@ -305,9 +342,9 @@ object Playback : UpnpDevice.Player {
         val m = mp
         if (m != null && prepared) {
             try {
-                m.seekTo(ms, MediaPlayer.SEEK_CLOSEST)
+                m.time = ms.coerceAtLeast(0L)
                 pos = ms
-            } catch (e: IllegalStateException) { }
+            } catch (_: Exception) { }
         } else {
             pendingSeek = ms
             pos = ms
@@ -315,8 +352,7 @@ object Playback : UpnpDevice.Player {
     }
 
     private fun applyVolume() {
-        val f = if (mute) 0f else vol / 100f
-        try { mp?.setVolume(f, f) } catch (e: IllegalStateException) { }
+        try { mp?.volume = if (mute) 0 else vol } catch (_: Exception) { }
     }
 
     private fun release() {
@@ -325,12 +361,11 @@ object Playback : UpnpDevice.Player {
         mp = null
         prepared = false
         try {
-            m.setOnPreparedListener(null)
-            m.setOnCompletionListener(null)
-            m.setOnErrorListener(null)
-            m.setOnVideoSizeChangedListener(null)
+            m.setEventListener(null)
+            try { if (m.vlcVout.areViewsAttached()) m.vlcVout.detachViews() } catch (_: Exception) { }
+            m.stop()
             m.release()
-        } catch (e: Exception) { }
+        } catch (_: Exception) { }
     }
 
     private fun fail(msg: String) {
