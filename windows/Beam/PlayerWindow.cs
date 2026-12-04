@@ -40,7 +40,7 @@ namespace Beam
         public bool Quitting;
 
         private readonly LibVLC vlc = new LibVLC("--no-video-title-show", "--sub-autodetect-file");
-        private readonly LibVLCSharp.Shared.MediaPlayer media = new LibVLCSharp.Shared.MediaPlayer(vlc);
+        private readonly LibVLCSharp.Shared.MediaPlayer media;
         private readonly VideoView videoView = new VideoView();
         private readonly Image pic = new Image { Visibility = Visibility.Collapsed };
         private readonly Grid stage = new Grid { ClipToBounds = true, Background = Brushes.Black };
@@ -94,6 +94,7 @@ namespace Beam
             this.cfg = cfg;
             vol = cfg.Volume;
             mode = cfg.Mode;
+            media = new LibVLCSharp.Shared.MediaPlayer(vlc);
             Title = "Beam";
             Background = Brushes.Black;
             WindowStyle = WindowStyle.SingleBorderWindow;
@@ -717,7 +718,7 @@ namespace Beam
                 {
                     try
                     {
-                        if (media.AddSlave(MediaSlaveType.Subtitle, new Uri(dialog.FileName).AbsoluteUri, true) == 0)
+                        if (media.AddSlave(MediaSlaveType.Subtitle, new Uri(dialog.FileName).AbsoluteUri, true))
                             Toast("Subtitle loaded");
                         else
                             Toast("Couldn't load that subtitle file");
