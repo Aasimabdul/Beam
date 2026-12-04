@@ -44,12 +44,12 @@ such as `v0.1.0`.
 
 Same idea on a PC: a single `windows/` project, built to one **Beam.exe** (about 120 KB). It targets .NET Framework 4.8, which is already part of Windows 10/11, so there is nothing to install.
 
-- Download the latest build from the **latest-windows** pre-release, run `Beam.exe`.
+- Download **Beam-Setup.exe** from the [latest Windows release](https://github.com/Aasimabdul/Beam/releases/tag/latest-windows), double-click it, and follow the installer. It creates a Start Menu shortcut and can optionally create a desktop shortcut or launch Beam after installation. A portable `Beam-windows.exe` is also provided.
 - Home screen says **Ready to cast** with the steps; **Settings** has the receiver name, picture mode, full-screen and start-with-Windows. Closing the window keeps Beam in the tray.
 - Picture modes while playing (press **V**, or **1 2 3 4**): **Fit**, **Fill**, **16:9**, **Crop**.
 - Keys: Space pause, ← → jump 10 s, ↑ ↓ volume, M mute, F full screen, Esc stop.
 - Playback uses Windows' built-in media stack, so H.264 MP4 is the safe format. MKV/HEVC/etc. depend on codecs installed on the PC.
-- The first run asks Windows Firewall for permission: allow **Private networks**.
+- The first run asks Windows Firewall for permission: allow **Private networks**. If a sender sets a media URI but omits the separate DLNA Play command, Beam now starts playback when the media opens; an explicit Pause command still pauses it.
 - Not code-signed, so SmartScreen may warn once: *More info → Run anyway*.
 - Phones need a DLNA sender app (VLC, BubbleUPnP, LocalCast, Web Video Caster…). YouTube/Chrome use Google Cast, which Beam does not speak.
 
