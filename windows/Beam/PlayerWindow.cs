@@ -190,8 +190,8 @@ namespace Beam
             videoOverlay.Children.Add(errorText);
             videoOverlay.Children.Add(toastBox);
             videoOverlay.Children.Add(bar);
-            videoView.Content = videoOverlay;
             stage.Children.Add(videoView);
+            stage.Children.Add(videoOverlay);
 
             var root = new Grid { Background = Brushes.Black };
             root.Children.Add(stage);
