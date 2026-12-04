@@ -61,8 +61,12 @@ jobs:
         run: |
           cp out/Beam.exe Beam-windows.exe
           cp out/Beam-Setup.exe Beam-Setup.exe
+          gh release create v0.2.0 Beam-Setup.exe Beam-windows.exe \
+            --title "Beam v0.2.0 for Windows" \
+            --notes "Beam v0.2.0. Recommended: download Beam-Setup.exe and run it to install Beam to your local disk. It adds a Start Menu shortcut and optionally a desktop shortcut. Portable executable also included. Windows 10/11; .NET Framework 4.8 is built in. Not code-signed, so SmartScreen may warn: More info, Run anyway." \
+            --target "$GITHUB_SHA"
           gh release delete latest-windows --cleanup-tag --yes || true
           gh release create latest-windows Beam-Setup.exe Beam-windows.exe --prerelease \
             --title "Beam for Windows (latest build)" \
-            --notes "Auto-built from main. Recommended: download Beam-Setup.exe and double-click to install Beam, add a Start Menu shortcut, and optionally launch it. Portable Beam-windows.exe is also included. Windows 10/11; .NET Framework 4.8 is built in. Not code-signed, so SmartScreen may warn: More info, Run anyway." \
+            --notes "Auto-built from main. Recommended: download Beam-Setup.exe and run it to install Beam to your local disk. It adds a Start Menu shortcut and optionally a desktop shortcut. Portable executable also included. Windows 10/11; .NET Framework 4.8 is built in. Not code-signed, so SmartScreen may warn: More info, Run anyway." \
             --target "$GITHUB_SHA"
