@@ -33,6 +33,8 @@ internal sealed class MainWindow : Window
         Title = "Beam";
         Width = 760;
         Height = 720;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        ShowInTaskbar = true;
         MinWidth = 560;
         MinHeight = 600;
         Background = BackgroundBrush;
@@ -193,8 +195,52 @@ internal sealed class MainWindow : Window
         var pages = new Grid();
         pages.Children.Add(homePage);
         pages.Children.Add(settingsPage);
-        var root = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
+
+        var brand = new Border
+        {
+            Background = BackgroundBrush,
+            Padding = new Thickness(24, 18),
+            Child = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 12,
+                Children =
+                {
+                    new Border
+                    {
+                        Width = 38,
+                        Height = 38,
+                        CornerRadius = new CornerRadius(12),
+                        Background = AccentBrush,
+                        Child = new TextBlock
+                        {
+                            Text = "B",
+                            FontSize = 25,
+                            FontWeight = FontWeight.Bold,
+                            Foreground = BackgroundBrush,
+                            HorizontalAlignment = HorizontalAlignment.Center,
+                            VerticalAlignment = VerticalAlignment.Center
+                        }
+                    },
+                    new StackPanel
+                    {
+                        Spacing = 1,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Children =
+                        {
+                            new TextBlock { Text = "Beam", FontSize = 22, FontWeight = FontWeight.Bold, Foreground = Brush.Parse("#EDF5FF") },
+                            new TextBlock { Text = "Local media receiver", FontSize = 11, Foreground = MutedBrush }
+                        }
+                    }
+                }
+            }
+        };
+
+        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
+        root.Children.Add(brand);
+        Grid.SetRow(pages, 1);
         root.Children.Add(pages);
+        Grid.SetRow(tabs, 2);
         root.Children.Add(tabs);
         Content = root;
         ShowPage(false);
