@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag like v0.1.0 to build Android + Windows + Linux and publish them on the Releases page.
+# Beam v0.2.4 release: build Android + Windows + Linux and publish verified artifacts.
 on:
   push:
     branches: [main]
