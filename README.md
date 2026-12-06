@@ -1,12 +1,13 @@
 # Beam
 
 
-## Beam v0.2.4
+## Beam v0.2.5
 
 - Android and Windows use the VLC playback engine for broad MKV/video-container and audio-codec support.
 - Windows includes embedded audio/subtitle track selection and loading external subtitle files.
 - Android player controls reflow on small screens; external subtitle loading uses the LibVLC subtitle API. Windows controls wrap to avoid clipping, with improved network-stream caching and reconnect handling.
 - Linux keeps the Beam receiver window visible while waiting for a cast and uses mpv/FFmpeg for playback.
+- Network changes trigger SSDP rediscovery with bounded retries; IPv4 discovery includes Wi-Fi hotspot interfaces where available. Release pipeline verifies the Android APK signature and publishes SHA-256 checksums for all release assets.
 - Release assets include Android APK, Windows installer and complete portable bundle, plus Linux AppImage, Debian/RPM packages, and portable archive. Download the installer/portable ZIP rather than the standalone Windows EXE if you need all VLC runtime files.
 
 A tiny, free, fully local **cast receiver** for Android phones, tablets and Android TV.
@@ -46,8 +47,7 @@ Min Android 10 (API 29).
 
 ## Releasing
 
-Same as Fliq: create a keystore, add the secrets `KEYSTORE_B64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, then push a tag
-such as `v0.1.0`.
+Create and keep a permanent Android signing key, then run `./scripts/setup-release.sh v0.2.5` from a trusted local clone after `gh auth login`. The script stores `KEYSTORE_B64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` as GitHub Actions secrets. Back up `beam-release.jks` and its password securely: losing the key prevents in-place APK updates. Release builds now require these secrets; they will not silently publish a one-off signing key. Release artifacts include `SHA256SUMS` for integrity checks.
 
 ## Beam for Windows
 
