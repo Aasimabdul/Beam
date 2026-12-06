@@ -1,6 +1,8 @@
 package com.beam.app
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Build
@@ -27,6 +29,7 @@ import kotlin.math.roundToInt
 
 /** Full-screen player: video, picture or audio info, with small controls that appear on tap or remote key. */
 class PlayerActivity : Activity(), Playback.Ui, SurfaceHolder.Callback {
+    companion object { private const val REQUEST_SUBTITLE = 4201 }
     private lateinit var root: FrameLayout
     private lateinit var surface: SurfaceView
     private lateinit var picture: ImageView
@@ -36,6 +39,8 @@ class PlayerActivity : Activity(), Playback.Ui, SurfaceHolder.Callback {
     private lateinit var playBtn: TextView
     private lateinit var timeView: TextView
     private lateinit var modeBtn: TextView
+    private lateinit var audioBtn: TextView
+    private lateinit var subtitleBtn: TextView
     private var mode = 0
     private lateinit var seek: SeekBar
     private val h = Handler(Looper.getMainLooper())
@@ -89,6 +94,8 @@ class PlayerActivity : Activity(), Playback.Ui, SurfaceHolder.Callback {
         val stopBtn = pill("Stop") { Playback.userStop() }
         mode = Prefs.mode(this)
         modeBtn = pill(Aspect.labels[mode]) { cycleMode() }
+        audioBtn = pill("Audio") { showAudioTracks() }
+        subtitleBtn = pill("Subtitles") { showSubtitleTracks() }
         timeView = tv("0:00 / 0:00", 13f, FG).apply { setPadding(dp(10), 0, dp(10), 0) }
         seek = SeekBar(this).apply {
             max = 1000
@@ -113,8 +120,10 @@ class PlayerActivity : Activity(), Playback.Ui, SurfaceHolder.Callback {
             addView(playBtn, LinearLayout.LayoutParams(dp(78), wrap))
             addView(timeView, LinearLayout.LayoutParams(wrap, wrap))
             addView(seek, LinearLayout.LayoutParams(0, wrap, 1f))
-            addView(modeBtn, LinearLayout.LayoutParams(dp(64), wrap).apply { marginStart = dp(10) })
-            addView(stopBtn, LinearLayout.LayoutParams(dp(70), wrap).apply { marginStart = dp(10) })
+            addView(modeBtn, LinearLayout.LayoutParams(dp(64), wrap).apply { marginStart = dp(8) })
+            addView(audioBtn, LinearLayout.LayoutParams(dp(72), wrap).apply { marginStart = dp(6) })
+            addView(subtitleBtn, LinearLayout.LayoutParams(dp(88), wrap).apply { marginStart = dp(6) })
+            addView(stopBtn, LinearLayout.LayoutParams(dp(64), wrap).apply { marginStart = dp(6) })
         }
         root.addView(controls, FrameLayout.LayoutParams(match, wrap, Gravity.BOTTOM))
 
@@ -193,6 +202,63 @@ class PlayerActivity : Activity(), Playback.Ui, SurfaceHolder.Callback {
     override fun surfaceDestroyed(holder: SurfaceHolder) = Playback.setSurface(null)
 
     // ---- layout and controls
+
+
+    private fun showAudioTracks() {
+        val tracks = Playback.audioTracks()
+        if (tracks.isEmpty()) {
+            android.widget.Toast.makeText(this, "No selectable audio tracks", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Audio track")
+            .setItems(tracks.map { it.second }.toTypedArray()) { _, which -> Playback.selectAudioTrack(tracks[which].first) }
+            .setNegativeButton("Cancel", null)
+            .show()
+        showControls()
+    }
+
+    private fun showSubtitleTracks() {
+        val options = mutableListOf("Off", "Load external subtitle…")
+        val tracks = Playback.subtitleTracks()
+        options.addAll(tracks.map { it.second })
+        AlertDialog.Builder(this)
+            .setTitle("Subtitles")
+            .setItems(options.toTypedArray()) { _, which ->
+                when (which) {
+                    0 -> Playback.selectSubtitleTrack(-1)
+                    1 -> {
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/x-subrip", "text/vtt", "text/plain", "application/octet-stream"))
+                        }
+                        startActivityForResult(intent, REQUEST_SUBTITLE)
+                    }
+                    else -> Playback.selectSubtitleTrack(tracks[which - 2].first)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+        showControls()
+    }
+
+    @Deprecated("Deprecated in Android API; retained for broad device compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_SUBTITLE && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) { }
+            if (!Playback.addSubtitle(uri.toString())) {
+                android.widget.Toast.makeText(this, "Couldn't load subtitle file", android.widget.Toast.LENGTH_LONG).show()
+            } else {
+                android.widget.Toast.makeText(this, "Subtitle loaded", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            showControls()
+        }
+    }
 
     private fun cycleMode() {
         mode = (mode + 1) % Aspect.labels.size
