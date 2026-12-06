@@ -112,20 +112,18 @@ class ReceiverService : Service() {
         }, "beam-boot", 256 * 1024).start()
     }
 
-    /** Wi-Fi changes (new network, hotspot on/off): announce again on the new interfaces. */
+    /** Re-announces after Wi-Fi/mobile-hotspot changes and retries transient multicast failures. */
     private fun watchNetwork() {
         val cm = getSystemService(ConnectivityManager::class.java)
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                val now = System.currentTimeMillis()
-                if (now - lastRestart < 1500) return
-                lastRestart = now
-                try {
-                    ssdp?.restart()
-                    address = (Net.localIpFor(null) ?: "?") + ":" + Prefs.port(this@ReceiverService)
-                } catch (e: IOException) {
-                    // try again on the next change
-                }
+                scheduleNetworkRefresh("Network available")
+            }
+
+            override fun onLost(network: Network) {
+                address = null
+                main.post { postStatus("Network changed · reconnecting…") }
+                scheduleNetworkRefresh("Network lost")
             }
         }
         lastRestart = System.currentTimeMillis()
@@ -133,7 +131,43 @@ class ReceiverService : Service() {
             cm.registerDefaultNetworkCallback(cb)
             netCallback = cb
         } catch (e: RuntimeException) {
-            // no network monitoring; the receiver still works on the current network
+            main.post { postStatus("Network monitor unavailable · receiver still active") }
+        }
+        scheduleNetworkRefresh("Initial network check")
+    }
+
+    private fun scheduleNetworkRefresh(reason: String) {
+        main.removeCallbacks(networkRefresh)
+        main.postDelayed(networkRefresh, 900)
+    }
+
+    private val networkRefresh = object : Runnable {
+        override fun run() {
+            if (!running) return
+            val now = System.currentTimeMillis()
+            if (now - lastRestart < 1200) {
+                main.postDelayed(this, 1200 - (now - lastRestart))
+                return
+            }
+            lastRestart = now
+            Thread(null, {
+                var lastError: String? = null
+                for (attempt in 1..4) {
+                    try {
+                        ssdp?.restart()
+                        val ip = Net.localIpFor(null)
+                        address = if (ip == null) "No IPv4 address" else "$ip:${Prefs.port(this@ReceiverService)}"
+                        main.post {
+                            postStatus(if (ip == null) "Receiver running · waiting for Wi-Fi/hotspot" else "Ready · $address")
+                        }
+                        return@Thread
+                    } catch (e: Exception) {
+                        lastError = e.message ?: e.javaClass.simpleName
+                        try { Thread.sleep(700L * attempt) } catch (_: InterruptedException) { return@Thread }
+                    }
+                }
+                main.post { postStatus("Discovery retry needed · ${lastError ?: "network unavailable"}") }
+            }, "beam-network-refresh", 128 * 1024).start()
         }
     }
 
@@ -165,6 +199,7 @@ class ReceiverService : Service() {
         val cm = getSystemService(ConnectivityManager::class.java)
         netCallback?.let { try { cm.unregisterNetworkCallback(it) } catch (e: RuntimeException) { } }
         netCallback = null
+        main.removeCallbacks(networkRefresh)
         Playback.shutdown()
         val s = ssdp
         val h = http
