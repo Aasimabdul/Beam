@@ -159,6 +159,34 @@ object Playback : UpnpDevice.Player {
         device?.onPlayerState("STOPPED")
     }
 
+
+    /** Returns selectable VLC audio tracks as (track id, display name). */
+    fun audioTracks(): List<Pair<Int, String>> {
+        return try {
+            mp?.audioTracks?.map { it.id to (it.name?.takeIf { n -> n.isNotBlank() } ?: "Audio ${it.id}") } ?: emptyList()
+        } catch (_: Exception) { emptyList() }
+    }
+
+    fun selectAudioTrack(id: Int): Boolean {
+        return try { mp?.setAudioTrack(id) ?: false } catch (_: Exception) { false }
+    }
+
+    /** Returns selectable embedded subtitle tracks as (track id, display name). */
+    fun subtitleTracks(): List<Pair<Int, String>> {
+        return try {
+            mp?.spuTracks?.map { it.id to (it.name?.takeIf { n -> n.isNotBlank() } ?: "Subtitle ${it.id}") } ?: emptyList()
+        } catch (_: Exception) { emptyList() }
+    }
+
+    fun selectSubtitleTrack(id: Int): Boolean {
+        return try { mp?.setSpuTrack(id) ?: false } catch (_: Exception) { false }
+    }
+
+    /** Adds a user-selected subtitle URI to the active VLC playback session. */
+    fun addSubtitle(subtitleUri: String): Boolean {
+        return try { mp?.addSlave(Media.Slave.Type.Subtitle, subtitleUri, true) ?: false } catch (_: Exception) { false }
+    }
+
     fun setSurface(h: SurfaceHolder?) {
         holder = h
         attachSurface()
