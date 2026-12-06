@@ -19,6 +19,7 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
@@ -112,19 +113,34 @@ class PlayerActivity : Activity(), Playback.Ui, SurfaceHolder.Callback {
                 }
             })
         }
-        controls = LinearLayout(this).apply {
+        val transport = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(0x99000000.toInt())
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            visibility = View.GONE
-            addView(playBtn, LinearLayout.LayoutParams(dp(78), wrap))
+            addView(playBtn, LinearLayout.LayoutParams(dp(64), wrap))
             addView(timeView, LinearLayout.LayoutParams(wrap, wrap))
-            addView(seek, LinearLayout.LayoutParams(0, wrap, 1f))
-            addView(modeBtn, LinearLayout.LayoutParams(dp(64), wrap).apply { marginStart = dp(8) })
-            addView(audioBtn, LinearLayout.LayoutParams(dp(72), wrap).apply { marginStart = dp(6) })
-            addView(subtitleBtn, LinearLayout.LayoutParams(dp(88), wrap).apply { marginStart = dp(6) })
-            addView(stopBtn, LinearLayout.LayoutParams(dp(64), wrap).apply { marginStart = dp(6) })
+            addView(seek, LinearLayout.LayoutParams(0, wrap, 1f).apply { marginStart = dp(8); marginEnd = dp(8) })
+        }
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(modeBtn, LinearLayout.LayoutParams(wrap, wrap).apply { marginEnd = dp(6) })
+            addView(audioBtn, LinearLayout.LayoutParams(wrap, wrap).apply { marginEnd = dp(6) })
+            addView(subtitleBtn, LinearLayout.LayoutParams(wrap, wrap).apply { marginEnd = dp(6) })
+            addView(stopBtn, LinearLayout.LayoutParams(wrap, wrap))
+        }
+        val actionScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(actionRow, ViewGroup.LayoutParams(wrap, wrap))
+        }
+        controls = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(0x99000000.toInt())
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            visibility = View.GONE
+            addView(transport, LinearLayout.LayoutParams(match, wrap))
+            addView(actionScroll, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(4) })
         }
         root.addView(controls, FrameLayout.LayoutParams(match, wrap, Gravity.BOTTOM))
 
