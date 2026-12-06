@@ -565,6 +565,8 @@ namespace Beam
                 try
                 {
                     var vlcMedia = new Media(vlc, new Uri(u));
+                    vlcMedia.AddOption(":network-caching=1000");
+                    vlcMedia.AddOption(":http-reconnect");
                     media.Play(vlcMedia);
                 }
                 catch (Exception e)
