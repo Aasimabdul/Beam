@@ -42,7 +42,7 @@ jobs:
           install -m 0755 publish/linux-x64/Beam.Linux dist/beam-linux/usr/bin/beam
           cat > dist/beam-linux/DEBIAN/control <<'EOF'
           Package: beam
-          Version: 0.2.4
+          Version: 0.2.5
           Section: sound
           Priority: optional
           Architecture: amd64
@@ -60,7 +60,7 @@ jobs:
           Terminal=false
           Categories=AudioVideo;Player;
           EOF
-          dpkg-deb --build dist/beam-linux dist/beam_0.2.4_amd64.deb
+          dpkg-deb --build dist/beam-linux dist/beam_0.2.5_amd64.deb
           mkdir -p dist/portable
           cp publish/linux-x64/Beam.Linux dist/portable/beam
           tar -C dist/portable -czf dist/beam-linux-x64.tar.gz beam
@@ -108,7 +108,7 @@ jobs:
           mkdir -p rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
           cat > rpmbuild/SPECS/beam.spec <<'EOF'
           Name: beam
-          Version: 0.2.4
+          Version: 0.2.5
           Release: 1
           Summary: Lightweight DLNA/UPnP media receiver
           License: GPL-3.0-only
