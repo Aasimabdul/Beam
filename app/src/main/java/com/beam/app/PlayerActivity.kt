@@ -23,6 +23,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
+import java.io.File
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -251,7 +252,15 @@ class PlayerActivity : Activity(), Playback.Ui, SurfaceHolder.Callback {
             try {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             } catch (_: Exception) { }
-            if (!Playback.addSubtitle(uri.toString())) {
+            val extension = (uri.lastPathSegment ?: "").substringAfterLast('.', "srt")
+                .lowercase(java.util.Locale.ROOT).takeIf { it.matches(Regex("[a-z0-9]{1,8}")) } ?: "srt"
+            val localSubtitle = File(cacheDir, "external-subtitle.$extension")
+            val copied = try {
+                contentResolver.openInputStream(uri)?.use { input ->
+                    localSubtitle.outputStream().use { output -> input.copyTo(output) }
+                } != null
+            } catch (_: Exception) { false }
+            if (!copied || !Playback.addSubtitle(android.net.Uri.fromFile(localSubtitle).toString())) {
                 android.widget.Toast.makeText(this, "Couldn't load subtitle file", android.widget.Toast.LENGTH_LONG).show()
             } else {
                 android.widget.Toast.makeText(this, "Subtitle loaded", android.widget.Toast.LENGTH_SHORT).show()
