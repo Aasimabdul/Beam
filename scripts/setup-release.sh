@@ -4,7 +4,7 @@
 # Usage: ./scripts/setup-release.sh [tag]      (default tag: v0.1.0)
 set -euo pipefail
 REPO="Aasimabdul/Beam"
-TAG="${1:-v0.1.0}"
+TAG="${1:-v0.2.5}"
 KS="beam-release.jks"
 ALIAS="beam"
 
@@ -20,7 +20,7 @@ export PW
 keytool -genkeypair -keystore "$KS" -alias "$ALIAS" -keyalg RSA -keysize 4096 -validity 10000 \
   -storepass:env PW -keypass:env PW -dname "CN=Beam, O=Sim"
 
-base64 -w0 "$KS" | gh secret set KEYSTORE_B64 --repo "$REPO"
+base64 "$KS" | tr -d '\n' | gh secret set KEYSTORE_B64 --repo "$REPO"
 printf '%s' "$PW" | gh secret set KEYSTORE_PASSWORD --repo "$REPO"
 printf '%s' "$ALIAS" | gh secret set KEY_ALIAS --repo "$REPO"
 printf '%s' "$PW" | gh secret set KEY_PASSWORD --repo "$REPO"
