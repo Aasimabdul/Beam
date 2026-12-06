@@ -5,6 +5,7 @@
 
 - Android and Windows use the VLC playback engine for broad MKV/video-container and audio-codec support.
 - Windows includes embedded audio/subtitle track selection and loading external subtitle files.
+- Android player controls reflow on small screens; external subtitle loading uses the LibVLC subtitle API. Windows controls wrap to avoid clipping, with improved network-stream caching and reconnect handling.
 - Linux keeps the Beam receiver window visible while waiting for a cast and uses mpv/FFmpeg for playback.
 - Release assets include Android APK, Windows installer and complete portable bundle, plus Linux AppImage, Debian/RPM packages, and portable archive. Download the installer/portable ZIP rather than the standalone Windows EXE if you need all VLC runtime files.
 
