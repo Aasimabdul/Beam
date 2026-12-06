@@ -145,6 +145,9 @@ class PlayerActivity : Activity(), Playback.Ui, SurfaceHolder.Callback {
         root.addView(controls, FrameLayout.LayoutParams(match, wrap, Gravity.BOTTOM))
 
         root.setOnClickListener { toggleControls() }
+        surface.setOnClickListener { toggleControls() }
+        picture.setOnClickListener { toggleControls() }
+        center.setOnClickListener { toggleControls() }
         root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitVideo() }
         setContentView(root)
         hideSystemBars()
