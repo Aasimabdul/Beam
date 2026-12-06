@@ -184,7 +184,7 @@ object Playback : UpnpDevice.Player {
 
     /** Adds a user-selected subtitle URI to the active VLC playback session. */
     fun addSubtitle(subtitleUri: String): Boolean {
-        return try { mp?.addSlave(Media.Slave.Type.Subtitle, subtitleUri, true) ?: false } catch (_: Exception) { false }
+        return try { mp?.addSlave(0, Uri.parse(subtitleUri), true) ?: false } catch (_: Exception) { false }
     }
 
     fun setSurface(h: SurfaceHolder?) {
