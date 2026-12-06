@@ -1,7 +1,7 @@
 # Beam
 
 
-## Beam v0.2.2
+## Beam v0.2.4
 
 - Android and Windows use the VLC playback engine for broad MKV/video-container and audio-codec support.
 - Windows includes embedded audio/subtitle track selection and loading external subtitle files.
@@ -17,7 +17,7 @@ No cloud, no account, no ads. Framework APIs only (no dependencies), so the APK 
 **DLNA / UPnP MediaRenderer** (discovery via SSDP, control via SOAP, state via events):
 
 - Works with BubbleUPnP, VLC, Kodi, Windows "Cast to device" and phone gallery/music apps that have a DLNA cast button.
-- VLC-backed playback on Android and Windows supports MKV, MP4, WebM, 3GP, HLS, MP3, AAC, FLAC, OGG, WAV and many other common container/codec combinations; Linux uses mpv/FFmpeg. Actual support still depends on the stream and platform build.
+- VLC-backed playback on Android and Windows supports HEVC/H.265 and common MKV, MP4, WebM, 3GP, HLS, MP3, AAC, FLAC, OGG and WAV streams; Linux uses mpv/FFmpeg. Exact support depends on the stream, codec profile, runtime and device decoder capabilities. Android tries hardware decoding when available and can use VLC software decoding when needed.
 - Play, pause, stop, seek, volume, mute; the sender sees the real state.
 - Remote / D-pad: OK = play/pause, left/right = seek 10 s, Back = stop.
 
@@ -56,7 +56,7 @@ Same idea on a PC: a single `windows/` project, built to one **Beam.exe** (about
 - Home screen says **Ready to cast** with the steps; **Settings** has the receiver name, picture mode, full-screen and start-with-Windows. Closing the window keeps Beam in the tray.
 - Picture modes while playing (press **V**, or **1 2 3 4**): **Fit**, **Fill**, **16:9**, **Crop**.
 - Keys: Space pause, ← → jump 10 s, ↑ ↓ volume, M mute, F full screen, Esc stop.
-- Playback uses the bundled VLC engine for broad container/audio/video support, including MKV and common audio formats. The player has **Audio** and **Subtitles** menus: choose embedded tracks or load an external `.srt`, `.ass`, `.ssa`, `.vtt` or `.sub` file.
+- Playback uses the bundled VLC engine for broad container/audio/video support, including MKV and common audio formats. The player has **Audio** and **Subtitles** menus: choose embedded tracks or load an external `.srt`, `.ass`, `.ssa`, `.vtt` or `.sub` file. Controls wrap/reflow on narrow windows and Android screens.
 - The first run asks Windows Firewall for permission: allow **Private networks**. If a sender sets a media URI but omits the separate DLNA Play command, Beam now starts playback when the media opens; an explicit Pause command still pauses it.
 - Not code-signed, so SmartScreen may warn once: *More info → Run anyway*.
 - Phones need a DLNA sender app (VLC, BubbleUPnP, LocalCast, Web Video Caster…). YouTube/Chrome use Google Cast, which Beam does not speak.
