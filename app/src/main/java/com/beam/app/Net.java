@@ -46,18 +46,26 @@ public final class Net {
         return null;
     }
 
-    /** The local IPv4 address on the same subnet as [remote], else the first LAN address, else null. */
+    /** Prefer the interface sharing the sender's subnet; otherwise prefer multicast-capable LANs, then any IPv4 interface. */
     public static String localIpFor(InetAddress remote) {
-        String first = null;
-        for (NetworkInterface ni : ipv4Interfaces()) {
-            InterfaceAddress ia = ipv4(ni);
-            if (ia == null) continue;
-            if (first == null) first = ia.getAddress().getHostAddress();
-            if (remote != null && sameSubnet(ia.getAddress().getAddress(), remote.getAddress(), ia.getNetworkPrefixLength())) {
-                return ia.getAddress().getHostAddress();
+        List<NetworkInterface> all = ipv4Interfaces();
+        if (remote != null) {
+            for (NetworkInterface ni : all) {
+                InterfaceAddress ia = ipv4(ni);
+                if (ia != null && sameSubnet(ia.getAddress().getAddress(), remote.getAddress(), ia.getNetworkPrefixLength())) {
+                    return ia.getAddress().getHostAddress();
+                }
             }
         }
-        return first;
+        for (NetworkInterface ni : lanInterfaces()) {
+            InterfaceAddress ia = ipv4(ni);
+            if (ia != null) return ia.getAddress().getHostAddress();
+        }
+        for (NetworkInterface ni : all) {
+            InterfaceAddress ia = ipv4(ni);
+            if (ia != null) return ia.getAddress().getHostAddress();
+        }
+        return null;
     }
 
     static boolean sameSubnet(byte[] a, byte[] b, int prefix) {
