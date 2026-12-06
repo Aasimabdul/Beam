@@ -157,28 +157,25 @@ namespace Beam
             volume.Focusable = false;
             volume.Value = vol;
 
-            var left = new StackPanel { Orientation = Orientation.Horizontal };
-            left.Children.Add(playBtn);
-            left.Children.Add(stopBtn);
-            left.Children.Add(timeText);
-            var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            right.Children.Add(muteBtn);
-            right.Children.Add(volume);
-            right.Children.Add(audioTrackBtn);
-            right.Children.Add(subtitleBtn);
-            right.Children.Add(modeBtn);
-            right.Children.Add(fsBtn);
+            // Wrap controls instead of forcing a fixed left/right row. This prevents
+            // clipping on small windows, high DPI displays and narrow fullscreen layouts.
+            var row = new WrapPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            row.Children.Add(playBtn);
+            row.Children.Add(stopBtn);
+            row.Children.Add(timeText);
+            row.Children.Add(muteBtn);
+            row.Children.Add(volume);
+            row.Children.Add(audioTrackBtn);
+            row.Children.Add(subtitleBtn);
+            row.Children.Add(modeBtn);
+            row.Children.Add(fsBtn);
 
-            var row = new Grid();
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            Grid.SetColumn(left, 0);
-            Grid.SetColumn(right, 2);
-            row.Children.Add(left);
-            row.Children.Add(right);
-
-            var barContent = new StackPanel();
+            var barContent = new StackPanel { Orientation = Orientation.Vertical };
             barContent.Children.Add(seek);
             barContent.Children.Add(row);
             bar.Child = barContent;
