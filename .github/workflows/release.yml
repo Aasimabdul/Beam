@@ -1,6 +1,6 @@
 name: Release
 
-# Beam v0.2.4 release: build Android + Windows + Linux and publish verified artifacts.
+# Beam v0.2.5 release: build Android + Windows + Linux and publish verified artifacts.
 on:
   push:
     branches: [main]
@@ -23,7 +23,7 @@ permissions:
   contents: write
 
 env:
-  TAG: ${{ github.event.inputs.version || (github.ref_type == 'tag' && github.ref_name) || 'v0.2.4' }}
+  TAG: ${{ github.event.inputs.version || (github.ref_type == 'tag' && github.ref_name) || 'v0.2.5' }}
 
 jobs:
   android:
@@ -47,21 +47,16 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/beam.jks"
-            echo "stable=yes" >> "$GITHUB_OUTPUT"
-            echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-            echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
-          else
-            keytool -genkeypair -keystore "$RUNNER_TEMP/beam.jks" -alias beam -keyalg RSA -keysize 2048 \
-              -validity 10000 -storepass beamtemp -keypass beamtemp -dname "CN=Beam one-off build"
-            echo "stable=no" >> "$GITHUB_OUTPUT"
-            echo "KEYSTORE_PASSWORD=beamtemp" >> "$GITHUB_ENV"
-            echo "KEY_ALIAS=beam" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=beamtemp" >> "$GITHUB_ENV"
-            echo "::warning::No KEYSTORE_B64 secret: signed with a one-off key. Run scripts/setup-release.sh for a stable key."
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Persistent Android signing secrets are required. Run scripts/setup-release.sh locally and back up the keystore."
+            exit 1
           fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/beam.jks"
+          keytool -list -keystore "$RUNNER_TEMP/beam.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          echo "stable=yes" >> "$GITHUB_OUTPUT"
+          echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
           echo "KEYSTORE_PATH=$RUNNER_TEMP/beam.jks" >> "$GITHUB_ENV"
 
       - name: Build signed release APK
@@ -134,19 +129,17 @@ jobs:
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
-          STABLE: ${{ needs.android.outputs.stable_key }}
         run: |
           mkdir out
-          find assets -type f \( -name 'Beam-*.apk' -o -name 'Beam-*-windows.exe' -o -name 'Beam-*-windows-setup.exe' -o -name 'Beam-*-windows-portable.zip' -o -name 'Beam-x86_64.AppImage' -o -name 'beam_0.2.4_amd64.deb' -o -name 'beam-0.2.4-1.x86_64.rpm' -o -name 'beam-linux-x64.tar.gz' \) -exec cp {} out/ \;
+          find assets -type f \( -name 'Beam-*.apk' -o -name 'Beam-*-windows.exe' -o -name 'Beam-*-windows-setup.exe' -o -name 'Beam-*-windows-portable.zip' -o -name 'Beam-x86_64.AppImage' -o -name 'beam_0.2.5_amd64.deb' -o -name 'beam-0.2.5-1.x86_64.rpm' -o -name 'beam-linux-x64.tar.gz' \) -exec cp {} out/ \;
           cd out
           [ ! -f beam-linux-x64.tar.gz ] || mv beam-linux-x64.tar.gz "Beam-${TAG}-linux-x64.tar.gz"
           [ ! -f Beam-x86_64.AppImage ] || mv Beam-x86_64.AppImage "Beam-${TAG}-linux-x86_64.AppImage"
-          [ ! -f beam_0.2.4_amd64.deb ] || mv beam_0.2.4_amd64.deb "Beam-${TAG}-linux-amd64.deb"
-          [ ! -f beam-0.2.4-1.x86_64.rpm ] || mv beam-0.2.4-1.x86_64.rpm "Beam-${TAG}-linux-x86_64.rpm"
+          [ ! -f beam_0.2.5_amd64.deb ] || mv beam_0.2.5_amd64.deb "Beam-${TAG}-linux-amd64.deb"
+          [ ! -f beam-0.2.5-1.x86_64.rpm ] || mv beam-0.2.5-1.x86_64.rpm "Beam-${TAG}-linux-x86_64.rpm"
+          sha256sum * > SHA256SUMS
+          sha256sum --check SHA256SUMS
           NOTE=""
-          if [ "$STABLE" != "yes" ]; then
-            NOTE=$'\n\nAndroid note: this APK is signed with a one-off key, so a later Beam release cannot install over it (uninstall first).'
-          fi
           cat > ../notes.md <<EOF
           Beam ${TAG}: cross-platform local DLNA/UPnP receiver with VLC playback on Android and Windows, and mpv/FFmpeg playback on Linux. No cloud, no account.
 
@@ -155,6 +148,7 @@ jobs:
           - **Android:** Beam-${TAG}.apk
           - **Windows 10/11:** Beam-${TAG}-windows-setup.exe (recommended installable setup, includes VLC runtime) and Beam-${TAG}-windows-portable.zip (portable bundle; not code-signed, so SmartScreen may warn)
           - **Linux:** .AppImage, .deb, .rpm or .tar.gz (needs mpv installed)
+          - **Integrity:** `SHA256SUMS` contains SHA-256 hashes for every release asset.
 
           MKV, MP4, WebM, MP3, FLAC, AAC, OGG and WAV are supported by the VLC/mpv playback engines, subject to source stream and platform decoder limitations. Chrome's own Cast button is not supported (it needs a Google licence); use a DLNA app.$NOTE
           EOF
