@@ -23,7 +23,7 @@ permissions:
   contents: write
 
 env:
-  TAG: ${{ github.event.inputs.version || (github.ref_type == 'tag' && github.ref_name) || 'v0.2.2' }}
+  TAG: ${{ github.event.inputs.version || (github.ref_type == 'tag' && github.ref_name) || 'v0.2.3' }}
 
 jobs:
   android:
@@ -137,12 +137,12 @@ jobs:
           STABLE: ${{ needs.android.outputs.stable_key }}
         run: |
           mkdir out
-          find assets -type f \( -name 'Beam-*.apk' -o -name 'Beam-*-windows.exe' -o -name 'Beam-*-windows-setup.exe' -o -name 'Beam-*-windows-portable.zip' -o -name 'Beam-x86_64.AppImage' -o -name 'beam_0.2.2_amd64.deb' -o -name 'beam-0.2.2-1.x86_64.rpm' -o -name 'beam-linux-x64.tar.gz' \) -exec cp {} out/ \;
+          find assets -type f \( -name 'Beam-*.apk' -o -name 'Beam-*-windows.exe' -o -name 'Beam-*-windows-setup.exe' -o -name 'Beam-*-windows-portable.zip' -o -name 'Beam-x86_64.AppImage' -o -name 'beam_0.2.3_amd64.deb' -o -name 'beam-0.2.3-1.x86_64.rpm' -o -name 'beam-linux-x64.tar.gz' \) -exec cp {} out/ \;
           cd out
           [ ! -f beam-linux-x64.tar.gz ] || mv beam-linux-x64.tar.gz "Beam-${TAG}-linux-x64.tar.gz"
           [ ! -f Beam-x86_64.AppImage ] || mv Beam-x86_64.AppImage "Beam-${TAG}-linux-x86_64.AppImage"
-          [ ! -f beam_0.2.2_amd64.deb ] || mv beam_0.2.2_amd64.deb "Beam-${TAG}-linux-amd64.deb"
-          [ ! -f beam-0.2.2-1.x86_64.rpm ] || mv beam-0.2.2-1.x86_64.rpm "Beam-${TAG}-linux-x86_64.rpm"
+          [ ! -f beam_0.2.3_amd64.deb ] || mv beam_0.2.3_amd64.deb "Beam-${TAG}-linux-amd64.deb"
+          [ ! -f beam-0.2.3-1.x86_64.rpm ] || mv beam-0.2.3-1.x86_64.rpm "Beam-${TAG}-linux-x86_64.rpm"
           NOTE=""
           if [ "$STABLE" != "yes" ]; then
             NOTE=$'\n\nAndroid note: this APK is signed with a one-off key, so a later Beam release cannot install over it (uninstall first).'
