@@ -117,13 +117,13 @@ class ReceiverService : Service() {
         val cm = getSystemService(ConnectivityManager::class.java)
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                scheduleNetworkRefresh("Network available")
+                scheduleNetworkRefresh()
             }
 
             override fun onLost(network: Network) {
                 address = null
                 main.post { postStatus("Network changed · reconnecting…") }
-                scheduleNetworkRefresh("Network lost")
+                scheduleNetworkRefresh()
             }
         }
         lastRestart = System.currentTimeMillis()
@@ -133,10 +133,10 @@ class ReceiverService : Service() {
         } catch (e: RuntimeException) {
             main.post { postStatus("Network monitor unavailable · receiver still active") }
         }
-        scheduleNetworkRefresh("Initial network check")
+        scheduleNetworkRefresh()
     }
 
-    private fun scheduleNetworkRefresh(reason: String) {
+    private fun scheduleNetworkRefresh() {
         main.removeCallbacks(networkRefresh)
         main.postDelayed(networkRefresh, 900)
     }
@@ -166,7 +166,10 @@ class ReceiverService : Service() {
                         try { Thread.sleep(700L * attempt) } catch (_: InterruptedException) { return@Thread }
                     }
                 }
-                main.post { postStatus("Discovery retry needed · ${lastError ?: "network unavailable"}") }
+                main.post {
+                    postStatus("Discovery retry needed · ${lastError ?: "network unavailable"}")
+                    main.postDelayed(networkRefresh, 5000)
+                }
             }, "beam-network-refresh", 128 * 1024).start()
         }
     }
