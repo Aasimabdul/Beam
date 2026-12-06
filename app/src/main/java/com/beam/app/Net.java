@@ -12,16 +12,29 @@ import java.util.List;
 public final class Net {
     private Net() { }
 
-    /** Up, non-loopback interfaces that have an IPv4 address and can do multicast. */
-    public static List<NetworkInterface> lanInterfaces() {
+    /** Up, non-loopback interfaces with an IPv4 address (includes Wi-Fi hotspot/AP interfaces). */
+    public static List<NetworkInterface> ipv4Interfaces() {
         List<NetworkInterface> out = new ArrayList<>();
         try {
             for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
-                if (!ni.isUp() || ni.isLoopback() || ni.isPointToPoint() || !ni.supportsMulticast()) continue;
+                if (!ni.isUp() || ni.isLoopback() || ni.isPointToPoint()) continue;
                 if (ipv4(ni) != null) out.add(ni);
             }
         } catch (Exception e) {
-            // none
+            // No active network interfaces.
+        }
+        return out;
+    }
+
+    /** Interfaces that can carry SSDP multicast traffic. */
+    public static List<NetworkInterface> lanInterfaces() {
+        List<NetworkInterface> out = new ArrayList<>();
+        for (NetworkInterface ni : ipv4Interfaces()) {
+            try {
+                if (ni.supportsMulticast()) out.add(ni);
+            } catch (Exception e) {
+                // This interface may still be usable for HTTP/address reporting.
+            }
         }
         return out;
     }
@@ -36,7 +49,7 @@ public final class Net {
     /** The local IPv4 address on the same subnet as [remote], else the first LAN address, else null. */
     public static String localIpFor(InetAddress remote) {
         String first = null;
-        for (NetworkInterface ni : lanInterfaces()) {
+        for (NetworkInterface ni : ipv4Interfaces()) {
             InterfaceAddress ia = ipv4(ni);
             if (ia == null) continue;
             if (first == null) first = ia.getAddress().getHostAddress();
