@@ -141,7 +141,7 @@ class ReceiverService : Service() {
         main.postDelayed(networkRefresh, 900)
     }
 
-    private val networkRefresh = object : Runnable {
+    private val networkRefresh: Runnable = object : Runnable {
         override fun run() {
             if (!running) return
             val now = System.currentTimeMillis()
