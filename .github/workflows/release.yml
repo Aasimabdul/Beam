@@ -39,7 +39,7 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Signing key (your own if the secrets exist, otherwise a one-off key)
+      - name: Require the permanent Android signing key
         id: key
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
