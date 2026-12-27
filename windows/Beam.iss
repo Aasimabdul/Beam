@@ -1,5 +1,5 @@
 #define AppName "Beam"
-#define AppVersion "0.2.2"
+#define AppVersion "0.2.7"
 #define AppPublisher "Aasimabdul"
 #define AppExeName "Beam.exe"
 

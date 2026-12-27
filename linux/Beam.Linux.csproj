@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Beam.Linux</AssemblyName>
     <RootNamespace>Beam.Linux</RootNamespace>
-    <Version>0.2.2</Version>
+    <Version>0.2.7</Version>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.3.6" />

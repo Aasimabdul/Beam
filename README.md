@@ -1,8 +1,9 @@
 # Beam
 
 
-## Beam v0.2.5
+## Beam v0.2.7
 
+- The Windows app now needs only .NET Framework 4.5 or newer (was 4.8).
 - Android and Windows use the VLC playback engine for broad MKV/video-container and audio-codec support.
 - Windows includes embedded audio/subtitle track selection and loading external subtitle files.
 - Android player controls reflow on small screens; external subtitle loading uses the LibVLC subtitle API. Windows controls wrap to avoid clipping, with improved network-stream caching and reconnect handling.
@@ -47,7 +48,7 @@ Min Android 10 (API 29).
 
 ## Releasing
 
-Create and keep a permanent Android signing key, then run `./scripts/setup-release.sh v0.2.5` from a trusted local clone after `gh auth login`. The script stores `KEYSTORE_B64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` as GitHub Actions secrets. Back up `beam-release.jks` and its password securely: losing the key prevents in-place APK updates. Release builds now require these secrets; they will not silently publish a one-off signing key. Release artifacts include `SHA256SUMS` for integrity checks.
+Create and keep a permanent Android signing key, then run `./scripts/setup-release.sh v0.2.7` from a trusted local clone after `gh auth login`. The script stores `KEYSTORE_B64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` as GitHub Actions secrets. Back up `beam-release.jks` and its password securely: losing the key prevents in-place APK updates. Release builds now require these secrets; they will not silently publish a one-off signing key. Release artifacts include `SHA256SUMS` for integrity checks.
 
 ## Beam for Windows
 
