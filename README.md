@@ -1,7 +1,7 @@
 # Beam
 
 
-## Beam v0.2.5
+## Beam v0.2.6
 
 - Android and Windows use the VLC playback engine for broad MKV/video-container and audio-codec support.
 - Windows includes embedded audio/subtitle track selection and loading external subtitle files.
@@ -51,7 +51,7 @@ Create and keep a permanent Android signing key, then run `./scripts/setup-relea
 
 ## Beam for Windows
 
-Same idea on a PC: a single `windows/` project, built to one **Beam.exe** (about 120 KB). It targets .NET Framework 4.8, which is already part of Windows 10/11, so there is nothing to install.
+Same idea on a PC: a single `windows/` project, built to one **Beam.exe** (about 120 KB). It targets .NET Framework 4.6.1 (the minimum supported by the current LibVLCSharp.WPF dependency). A PC with only .NET Framework 4.6.0 must install .NET Framework 4.6.1 or later before Beam can run.
 
 - Download **Beam-Setup.exe** from the [latest Windows release](https://github.com/Aasimabdul/Beam/releases/tag/latest-windows), double-click it, and follow the installer. It creates a Start Menu shortcut and can optionally create a desktop shortcut or launch Beam after installation. A portable `Beam-windows.exe` is also provided.
 - Home screen says **Ready to cast** with the steps; **Settings** has the receiver name, picture mode, full-screen and start-with-Windows. Closing the window keeps Beam in the tray.
