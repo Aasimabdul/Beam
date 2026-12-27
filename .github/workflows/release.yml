@@ -1,6 +1,6 @@
 name: Release
 
-# Beam v0.2.5 release: build Android + Windows + Linux and publish verified artifacts.
+# Beam v0.2.6 release: build Android + Windows + Linux and publish verified artifacts.
 on:
   push:
     branches: [main]
@@ -23,7 +23,7 @@ permissions:
   contents: write
 
 env:
-  TAG: ${{ github.event.inputs.version || (github.ref_type == 'tag' && github.ref_name) || 'v0.2.5' }}
+  TAG: ${{ github.event.inputs.version || (github.ref_type == 'tag' && github.ref_name) || 'v0.2.6' }}
 
 jobs:
   android:
