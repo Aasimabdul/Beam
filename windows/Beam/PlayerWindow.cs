@@ -45,6 +45,9 @@ namespace Beam
         private readonly Image pic = new Image { Visibility = Visibility.Collapsed };
         private readonly Grid stage = new Grid { ClipToBounds = true, Background = Brushes.Black };
         private readonly Grid videoOverlay = new Grid { ClipToBounds = true, Background = Brushes.Transparent };
+        // WPF cannot reliably draw sibling controls over VideoView's native video surface (airspace issue).
+        // Render the controls in a transparent popup HWND above the VLC surface instead.
+        private readonly Popup overlayPopup = new Popup { AllowsTransparency = true, StaysOpen = true, Focusable = false, Placement = PlacementMode.Relative, HorizontalOffset = 0, VerticalOffset = 0 };
         private readonly TextBlock noteGlyph = new TextBlock { Text = "♫", FontSize = 140, Foreground = new SolidColorBrush(Color.FromRgb(0x2D, 0xD4, 0xBF)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
         private readonly TextBlock titleText = new TextBlock { Foreground = Brushes.White, FontSize = 18, Margin = new Thickness(20, 14, 20, 0), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
         private readonly TextBlock toast = new TextBlock { Foreground = Brushes.White, FontSize = 26, Padding = new Thickness(22, 10, 22, 10) };
@@ -188,7 +191,14 @@ namespace Beam
             videoOverlay.Children.Add(toastBox);
             videoOverlay.Children.Add(bar);
             stage.Children.Add(videoView);
-            stage.Children.Add(videoOverlay);
+            overlayPopup.PlacementTarget = stage;
+            overlayPopup.Child = videoOverlay;
+            overlayPopup.IsOpen = true;
+            videoOverlay.PreviewMouseMove += delegate { ShowBar(); };
+            videoOverlay.MouseDoubleClick += delegate(object s, MouseButtonEventArgs e)
+            {
+                if (e.ChangedButton == MouseButton.Left && !bar.IsMouseOver) ToggleFullscreen();
+            };
 
             var root = new Grid { Background = Brushes.Black };
             root.Children.Add(stage);
@@ -298,6 +308,9 @@ namespace Beam
             videoView.HorizontalAlignment = HorizontalAlignment.Stretch;
             videoView.VerticalAlignment = VerticalAlignment.Stretch;
 
+            // Keep the separate overlay HWND exactly aligned with the client video stage.
+            videoOverlay.Width = sw;
+            videoOverlay.Height = sh;
             Fit(pic, sw, sh);
         }
 
