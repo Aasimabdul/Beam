@@ -193,7 +193,8 @@ namespace Beam
             stage.Children.Add(videoView);
             overlayPopup.PlacementTarget = stage;
             overlayPopup.Child = videoOverlay;
-            overlayPopup.IsOpen = true;
+            // Wait until the stage is attached to the window before opening the popup.
+            Loaded += delegate { overlayPopup.IsOpen = true; ApplyLayout(); };
             videoOverlay.PreviewMouseMove += delegate { ShowBar(); };
             videoOverlay.MouseDoubleClick += delegate(object s, MouseButtonEventArgs e)
             {
