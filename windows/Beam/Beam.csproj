@@ -1,15 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <!-- .NET Framework 4.8 ships with Windows 10/11, so Beam.exe needs no installer and no runtime download. -->
-    <TargetFramework>net48</TargetFramework>
+    <!-- LibVLCSharp.WPF 3.9.x requires .NET Framework 4.6.1 or later. -->
+    <TargetFramework>net461</TargetFramework>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <AssemblyName>Beam</AssemblyName>
     <RootNamespace>Beam</RootNamespace>
-    <Version>0.2.5</Version>
+    <Version>0.2.6</Version>
     <ApplicationIcon>beam.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Optimize>true</Optimize>
