@@ -147,7 +147,7 @@ jobs:
           **How to use:** open Beam (Home shows *Ready to cast*), then cast from VLC, BubbleUPnP, Windows (Cast to device) or any DLNA app. Name, picture mode and other options are on the Settings tab.
 
           - **Android:** Beam-${TAG}.apk
-          - **Windows 10/11:** Beam-${TAG}-windows-setup.exe (recommended installable setup, includes VLC runtime) and Beam-${TAG}-windows-portable.zip (portable bundle; not code-signed, so SmartScreen may warn)
+          - **Windows (.NET Framework 4.6.1 or newer):** Beam-${TAG}-windows-setup.exe (recommended installable setup, includes VLC runtime) and Beam-${TAG}-windows-portable.zip (portable bundle; not code-signed, so SmartScreen may warn)
           - **Linux:** .AppImage, .deb, .rpm or .tar.gz (needs mpv installed)
           - **Integrity:** `SHA256SUMS` contains SHA-256 hashes for every release asset.
 
