@@ -40,7 +40,7 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
-      - name: Build Beam.exe (.NET Framework 4.8, WPF)
+      - name: Build Beam.exe (.NET Framework 4.5, WPF)
         run: dotnet build windows/Beam/Beam.csproj -c Release -o out
 
       - name: Build click-to-install setup

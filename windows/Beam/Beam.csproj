@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <!-- .NET Framework 4.8 ships with Windows 10/11, so Beam.exe needs no installer and no runtime download. -->
-    <TargetFramework>net48</TargetFramework>
+    <!-- .NET Framework 4.5+ runs Beam.exe; Windows 10/11 already include a newer 4.x. -->
+    <TargetFramework>net45</TargetFramework>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <LangVersion>latest</LangVersion>
