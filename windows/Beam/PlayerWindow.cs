@@ -287,7 +287,17 @@ namespace Beam
         private void ApplyLayout()
         {
             double sw = stage.ActualWidth, sh = stage.ActualHeight;
-            Fit(videoView, sw, sh);
+
+            // LibVLCSharp.WPF VideoView is a native video surface, not a WPF Image.
+            // Resizing that surface to a calculated aspect-ratio rectangle can leave
+            // the native output black after a mode change or fullscreen resize.
+            // Keep the video surface stretched to the full stage and let VLC preserve
+            // the source video's own display aspect ratio. Picture scaling stays in WPF.
+            videoView.Width = double.NaN;
+            videoView.Height = double.NaN;
+            videoView.HorizontalAlignment = HorizontalAlignment.Stretch;
+            videoView.VerticalAlignment = VerticalAlignment.Stretch;
+
             Fit(pic, sw, sh);
         }
 
