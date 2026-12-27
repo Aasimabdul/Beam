@@ -267,6 +267,7 @@ object Playback : UpnpDevice.Player {
                         VLCMediaPlayer.Event.Opening -> info("Opening: $title")
                         VLCMediaPlayer.Event.Playing -> {
                             prepared = true
+                            updateVideoSize(m)
                             dur = m.length.coerceAtLeast(0L)
                             // LibVLC exposes track metadata separately from the video output.
                             // Keep the SurfaceView at its normal size until Android reports dimensions.
@@ -291,7 +292,10 @@ object Playback : UpnpDevice.Player {
                             dur = m.length.coerceAtLeast(0L)
                         }
                         VLCMediaPlayer.Event.LengthChanged -> dur = m.length.coerceAtLeast(0L)
-                        VLCMediaPlayer.Event.Vout -> attachSurface()
+                        VLCMediaPlayer.Event.Vout -> {
+                            updateVideoSize(m)
+                            attachSurface()
+                        }
                         VLCMediaPlayer.Event.EndReached -> {
                             wantPlay = false
                             pos = dur
