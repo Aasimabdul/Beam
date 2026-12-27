@@ -9,7 +9,6 @@ import org.videolan.libvlc.MediaPlayer as VLCMediaPlayer
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.view.SurfaceHolder
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -20,11 +19,10 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * VLC-backed playback for broad container/codec support (MKV, MP4, WebM, MP3, FLAC, AAC, OGG, WAV and more).
- * UPnP calls arrive on HTTP threads and are handed to the main thread; reads use cached values and never block.
+ * VLC-backed playback for broad container/codec support.
+ * UPnP calls arrive on HTTP threads and are handed to the main thread.
  */
 object Playback : UpnpDevice.Player {
-    /** What the full-screen player screen listens to. All calls are on the main thread. */
     interface Ui {
         fun onMedia()
         fun onClose()
@@ -36,9 +34,7 @@ object Playback : UpnpDevice.Player {
 
     var device: UpnpDevice? = null
     var ui: Ui? = null
-    /** Opens the player screen (set by the service). */
     var launcher: (() -> Unit)? = null
-    /** One-line status for the notification. */
     var onInfo: ((String) -> Unit)? = null
 
     @Volatile var kind = "video"
@@ -49,7 +45,6 @@ object Playback : UpnpDevice.Player {
         private set
     @Volatile var error: String? = null
         private set
-    /** True while the player screen should be on screen (video or picture is loaded). */
     @Volatile var uiWanted = false
         private set
     @Volatile var videoW = 0
@@ -81,65 +76,34 @@ object Playback : UpnpDevice.Player {
                     pos = m.time.coerceAtLeast(0L)
                     dur = m.length.coerceAtLeast(0L)
                     if (m.isPlaying) main.postDelayed(this, 500)
-                } catch (_: Exception) {
-                    // player was released meanwhile
-                }
+                } catch (_: Exception) { }
             }
         }
     }
 
-    fun init(ctx: Context) {
-        app = ctx.applicationContext
-    }
-
+    fun init(ctx: Context) { app = ctx.applicationContext }
     fun isPlaying(): Boolean = try { mp?.isPlaying == true } catch (_: Exception) { false }
-
-    // ------------------------------------------------------------------ UpnpDevice.Player (any thread)
 
     override fun load(uri: String, meta: String, kind: String, title: String) {
         main.post { doLoad(uri, kind, title) }
     }
-
     override fun play() {
         main.post {
             wantPlay = true
             if (kind == "image") return@post
             val m = mp
-            if (m == null) uri?.let { prepare(it) }
-            else if (prepared) startPlayback(m)
+            if (m == null) uri?.let { prepare(it) } else if (prepared) startPlayback(m)
         }
     }
-
-    override fun pause() {
-        main.post { doPause() }
-    }
-
-    override fun stop() {
-        main.post { doStop() }
-    }
-
-    override fun seek(ms: Long) {
-        main.post { doSeek(ms) }
-    }
-
+    override fun pause() { main.post { doPause() } }
+    override fun stop() { main.post { doStop() } }
+    override fun seek(ms: Long) { main.post { doSeek(ms) } }
     override fun positionMs(): Long = pos
     override fun durationMs(): Long = dur
-
-    override fun setVolume(percent: Int) {
-        vol = percent
-        main.post { applyVolume() }
-    }
-
+    override fun setVolume(percent: Int) { vol = percent.coerceIn(0, 100); main.post { applyVolume() } }
     override fun volume(): Int = vol
-
-    override fun setMute(mute: Boolean) {
-        this.mute = mute
-        main.post { applyVolume() }
-    }
-
+    override fun setMute(mute: Boolean) { this.mute = mute; main.post { applyVolume() } }
     override fun muted(): Boolean = mute
-
-    // ------------------------------------------------------------------ from the player screen (main thread)
 
     fun userToggle() {
         if (kind == "image") return
@@ -153,41 +117,20 @@ object Playback : UpnpDevice.Player {
             device?.onPlayerState("PLAYING")
         }
     }
-
     fun userSeekTo(ms: Long) = doSeek(ms)
+    fun userStop() { doStop(); device?.onPlayerState("STOPPED") }
 
-    fun userStop() {
-        doStop()
-        device?.onPlayerState("STOPPED")
-    }
-
-
-    /** Returns selectable VLC audio tracks as (track id, display name). */
-    fun audioTracks(): List<Pair<Int, String>> {
-        return try {
-            mp?.audioTracks?.map { it.id to (it.name?.takeIf { n -> n.isNotBlank() } ?: "Audio ${it.id}") } ?: emptyList()
-        } catch (_: Exception) { emptyList() }
-    }
-
-    fun selectAudioTrack(id: Int): Boolean {
-        return try { mp?.setAudioTrack(id) ?: false } catch (_: Exception) { false }
-    }
-
-    /** Returns selectable embedded subtitle tracks as (track id, display name). */
-    fun subtitleTracks(): List<Pair<Int, String>> {
-        return try {
-            mp?.spuTracks?.map { it.id to (it.name?.takeIf { n -> n.isNotBlank() } ?: "Subtitle ${it.id}") } ?: emptyList()
-        } catch (_: Exception) { emptyList() }
-    }
-
-    fun selectSubtitleTrack(id: Int): Boolean {
-        return try { mp?.setSpuTrack(id) ?: false } catch (_: Exception) { false }
-    }
-
-    /** Adds a user-selected subtitle URI to the active VLC playback session. */
-    fun addSubtitle(subtitleUri: String): Boolean {
-        return try { mp?.addSlave(0, Uri.parse(subtitleUri), true) ?: false } catch (_: Exception) { false }
-    }
+    fun audioTracks(): List<Pair<Int, String>> = try {
+        mp?.audioTracks?.map { it.id to (it.name?.takeIf(String::isNotBlank) ?: "Audio ${it.id}") } ?: emptyList()
+    } catch (_: Exception) { emptyList() }
+    fun selectAudioTrack(id: Int): Boolean = try { mp?.setAudioTrack(id) ?: false } catch (_: Exception) { false }
+    fun subtitleTracks(): List<Pair<Int, String>> = try {
+        mp?.spuTracks?.map { it.id to (it.name?.takeIf(String::isNotBlank) ?: "Subtitle ${it.id}") } ?: emptyList()
+    } catch (_: Exception) { emptyList() }
+    fun selectSubtitleTrack(id: Int): Boolean = try { mp?.setSpuTrack(id) ?: false } catch (_: Exception) { false }
+    fun addSubtitle(subtitleUri: String): Boolean = try {
+        mp?.addSlave(0, Uri.parse(subtitleUri), true) ?: false
+    } catch (_: Exception) { false }
 
     fun setSurface(h: SurfaceHolder?) {
         holder = h
@@ -203,34 +146,27 @@ object Playback : UpnpDevice.Player {
             if (surfaceHolder.surface?.isValid == true) {
                 output.setVideoSurface(surfaceHolder.surface, surfaceHolder)
                 output.attachViews()
-                applyOutputSize()
+                if (outW > 0 && outH > 0) output.setWindowSize(outW, outH)
             }
         } catch (_: Exception) {
-            // Surface can be recreated during rotation or when the player screen closes.
+            // Surface lifecycle events can race media startup/teardown; Vout retries attachment.
         }
     }
 
-    /** The player screen reports the video surface size. VLC does not track it by itself. */
     fun setOutputSize(width: Int, height: Int) {
-        outW = width
-        outH = height
-        applyOutputSize()
-    }
-
-    private fun applyOutputSize() {
+        outW = width.coerceAtLeast(0)
+        outH = height.coerceAtLeast(0)
         val player = mp ?: return
         if (outW <= 0 || outH <= 0) return
         try {
             player.vlcVout.setWindowSize(outW, outH)
-            // The surface already has the shape of the chosen picture mode, so VLC fills it exactly.
-            player.aspectRatio = if (videoW > 0) "$outW:$outH" else null
+            // The Android SurfaceView is already sized by PlayerActivity. Do not force VLC's
+            // aspect ratio to the screen ratio: that stretches 4:3/21:9 and can break video output.
+            player.aspectRatio = null
             player.scale = 0f
-        } catch (_: Exception) {
-            // player or surface was released meanwhile
-        }
+        } catch (_: Exception) { }
     }
 
-    /** Reads the picture size (with pixel shape and rotation) so the screen can shape the surface. */
     private fun updateVideoSize(m: VLCMediaPlayer) {
         try {
             val track = m.currentVideoTrack ?: return
@@ -238,16 +174,13 @@ object Playback : UpnpDevice.Player {
             var h = track.height
             if (w <= 0 || h <= 0) return
             if (track.sarNum > 0 && track.sarDen > 0) w = (w.toLong() * track.sarNum / track.sarDen).toInt()
-            if (track.orientation >= 4) w = h.also { h = w } // stored sideways
+            if (track.orientation >= 4) { val oldW = w; w = h; h = oldW }
             if (w != videoW || h != videoH) {
                 videoW = w
                 videoH = h
                 ui?.onVideoSize(w, h)
-                applyOutputSize()
             }
-        } catch (_: Exception) {
-            // track details are not available yet
-        }
+        } catch (_: Exception) { }
     }
 
     fun shutdown() {
@@ -264,11 +197,7 @@ object Playback : UpnpDevice.Player {
         vlc = null
     }
 
-    // ------------------------------------------------------------------ main-thread work
-
-    private fun info(text: String) {
-        onInfo?.invoke(text)
-    }
+    private fun info(text: String) { onInfo?.invoke(text) }
 
     private fun doLoad(u: String, k: String, t: String) {
         gen++
@@ -282,8 +211,6 @@ object Playback : UpnpDevice.Player {
         dur = 0
         videoW = 0
         videoH = 0
-        // Some DLNA senders set the URI but omit the follow-up Play SOAP action.
-        // Start automatically when media is loaded; an explicit Pause still cancels this.
         wantPlay = true
         pendingSeek = -1
         info("Loading: $title")
@@ -297,7 +224,7 @@ object Playback : UpnpDevice.Player {
         val g = gen
         try {
             if (vlc == null) {
-                vlc = LibVLC(app, arrayListOf("--no-video-title-show", "--sub-autodetect-file", "--network-caching=1000"))
+                vlc = LibVLC(app, arrayListOf("--no-video-title-show", "--sub-autodetect-file", "--network-caching=1500"))
             }
             val engine = vlc ?: throw IllegalStateException("VLC engine could not start")
             val m = VLCMediaPlayer(engine)
@@ -312,8 +239,6 @@ object Playback : UpnpDevice.Player {
                             prepared = true
                             updateVideoSize(m)
                             dur = m.length.coerceAtLeast(0L)
-                            // LibVLC exposes track metadata separately from the video output.
-                            // Keep the SurfaceView at its normal size until Android reports dimensions.
                             applyVolume()
                             if (pendingSeek >= 0) {
                                 m.time = pendingSeek
@@ -330,15 +255,12 @@ object Playback : UpnpDevice.Player {
                             main.removeCallbacks(ticker)
                             info("Paused: $title")
                         }
-                        VLCMediaPlayer.Event.TimeChanged -> {
-                            pos = m.time.coerceAtLeast(0L)
-                            dur = m.length.coerceAtLeast(0L)
-                        }
+                        VLCMediaPlayer.Event.TimeChanged -> { pos = m.time.coerceAtLeast(0L); dur = m.length.coerceAtLeast(0L) }
                         VLCMediaPlayer.Event.ESAdded, VLCMediaPlayer.Event.ESSelected -> updateVideoSize(m)
                         VLCMediaPlayer.Event.LengthChanged -> dur = m.length.coerceAtLeast(0L)
                         VLCMediaPlayer.Event.Vout -> {
-                            updateVideoSize(m)
                             attachSurface()
+                            updateVideoSize(m)
                         }
                         VLCMediaPlayer.Event.EndReached -> {
                             wantPlay = false
@@ -348,24 +270,23 @@ object Playback : UpnpDevice.Player {
                             info("Ready")
                             if (uiWanted) main.postDelayed({ if (g == gen) closeUi() }, 1500)
                         }
-                        VLCMediaPlayer.Event.EncounteredError -> fail("Can't play this media. Try another stream or file.")
-                        VLCMediaPlayer.Event.Stopped -> {
-                            if (!wantPlay) main.removeCallbacks(ticker)
-                        }
+                        VLCMediaPlayer.Event.EncounteredError -> fail("Can't play this media. Check the source URL/format and try again.")
+                        VLCMediaPlayer.Event.Stopped -> if (!wantPlay) main.removeCallbacks(ticker)
                     }
                 }
             }
             val media = Media(engine, Uri.parse(u)).apply {
                 setHWDecoderEnabled(true, false)
-                addOption(":network-caching=1000")
+                addOption(":network-caching=1500")
                 addOption(":http-reconnect")
+                addOption(":avcodec-hw=any")
                 if (kind == "video") addOption(":sub-autodetect-file")
             }
             m.media = media
             media.release()
             attachSurface()
             m.volume = if (mute) 0 else vol
-            m.play()
+            if (!m.play()) fail("VLC could not start playback. Check the media URL and codec.")
         } catch (e: Exception) {
             mp?.release()
             mp = null
@@ -376,7 +297,10 @@ object Playback : UpnpDevice.Player {
 
     private fun startPlayback(m: VLCMediaPlayer) {
         try {
-            if (!m.isPlaying) m.play()
+            if (!m.isPlaying && !m.play()) {
+                fail("VLC could not resume playback.")
+                return
+            }
         } catch (e: Exception) {
             fail("Can't start playback: ${e.message ?: "unknown error"}")
             return
@@ -389,13 +313,10 @@ object Playback : UpnpDevice.Player {
     private fun doPause() {
         wantPlay = false
         val m = mp
-        if (m != null && prepared) {
-            try { if (m.isPlaying) m.pause() } catch (_: Exception) { }
-        }
+        if (m != null && prepared) try { if (m.isPlaying) m.pause() } catch (_: Exception) { }
         main.removeCallbacks(ticker)
         info("Paused: $title")
     }
-
     private fun doStop() {
         wantPlay = false
         release()
@@ -404,28 +325,14 @@ object Playback : UpnpDevice.Player {
         info("Ready")
         closeUi()
     }
-
-    private fun closeUi() {
-        uiWanted = false
-        ui?.onClose()
-    }
-
+    private fun closeUi() { uiWanted = false; ui?.onClose() }
     private fun doSeek(ms: Long) {
+        val target = ms.coerceAtLeast(0L)
         val m = mp
-        if (m != null && prepared) {
-            try {
-                m.time = ms.coerceAtLeast(0L)
-                pos = ms
-            } catch (_: Exception) { }
-        } else {
-            pendingSeek = ms
-            pos = ms
-        }
+        if (m != null && prepared) try { m.time = target; pos = target } catch (_: Exception) { }
+        else { pendingSeek = target; pos = target }
     }
-
-    private fun applyVolume() {
-        try { mp?.volume = if (mute) 0 else vol } catch (_: Exception) { }
-    }
+    private fun applyVolume() { try { mp?.volume = if (mute) 0 else vol.coerceIn(0, 100) } catch (_: Exception) { } }
 
     private fun release() {
         main.removeCallbacks(ticker)
@@ -435,7 +342,7 @@ object Playback : UpnpDevice.Player {
         try {
             m.setEventListener(null)
             try { if (m.vlcVout.areViewsAttached()) m.vlcVout.detachViews() } catch (_: Exception) { }
-            m.stop()
+            try { m.stop() } catch (_: Exception) { }
             m.release()
         } catch (_: Exception) { }
     }
@@ -449,8 +356,6 @@ object Playback : UpnpDevice.Player {
         ui?.onMedia()
     }
 
-    // ------------------------------------------------------------------ pictures
-
     private fun loadImage(u: String, g: Int) {
         Thread(null, {
             try {
@@ -463,15 +368,11 @@ object Playback : UpnpDevice.Player {
                     }
                 }
                 main.post {
-                    if (g == gen) {
-                        image = bmp
-                        info("Showing: $title")
-                        ui?.onMedia()
-                    }
+                    if (g == gen) { image = bmp; info("Showing: $title"); ui?.onMedia() }
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 main.post { if (g == gen) fail("Can't open this picture") }
-            } catch (e: OutOfMemoryError) {
+            } catch (_: OutOfMemoryError) {
                 main.post { if (g == gen) fail("Picture is too big for this device") }
             }
         }, "beam-image", 256 * 1024).start()
@@ -496,8 +397,6 @@ object Playback : UpnpDevice.Player {
                 }
             }
             return out.toByteArray()
-        } finally {
-            c.disconnect()
-        }
+        } finally { c.disconnect() }
     }
 }
