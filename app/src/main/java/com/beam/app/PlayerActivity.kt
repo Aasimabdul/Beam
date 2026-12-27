@@ -148,7 +148,7 @@ class PlayerActivity : Activity(), Playback.Ui, SurfaceHolder.Callback {
         surface.setOnClickListener { toggleControls() }
         picture.setOnClickListener { toggleControls() }
         center.setOnClickListener { toggleControls() }
-        root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitVideo() }
+        root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> root.post { fitVideo() } }
         setContentView(root)
         hideSystemBars()
         Playback.ui = this
@@ -218,7 +218,7 @@ class PlayerActivity : Activity(), Playback.Ui, SurfaceHolder.Callback {
     // ---- SurfaceHolder.Callback
 
     override fun surfaceCreated(holder: SurfaceHolder) = Playback.setSurface(holder)
-    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) { }
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Playback.setOutputSize(width, height)
     override fun surfaceDestroyed(holder: SurfaceHolder) = Playback.setSurface(null)
 
     // ---- layout and controls
