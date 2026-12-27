@@ -286,7 +286,7 @@ object Playback : UpnpDevice.Player {
             media.release()
             attachSurface()
             m.volume = if (mute) 0 else vol
-            if (!m.play()) fail("VLC could not start playback. Check the media URL and codec.")
+            m.play()
         } catch (e: Exception) {
             mp?.release()
             mp = null
@@ -297,10 +297,7 @@ object Playback : UpnpDevice.Player {
 
     private fun startPlayback(m: VLCMediaPlayer) {
         try {
-            if (!m.isPlaying && !m.play()) {
-                fail("VLC could not resume playback.")
-                return
-            }
+            if (!m.isPlaying) m.play()
         } catch (e: Exception) {
             fail("Can't start playback: ${e.message ?: "unknown error"}")
             return
