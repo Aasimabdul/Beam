@@ -91,7 +91,7 @@ namespace Beam
             try { if (!shut) queue.Add(a); } catch (InvalidOperationException) { /* shut down */ }
         }
 
-        private static long Now() { return DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); }
+        private static long Now() { return (DateTime.UtcNow.Ticks - 621355968000000000L) / TimeSpan.TicksPerMillisecond; }
 
         // ------------------------------------------------------------------ HTTP routing
 
