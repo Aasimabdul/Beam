@@ -1,6 +1,7 @@
 name: Release
 
 # Beam v0.2.6 release: build Android + Windows + Linux and publish verified artifacts.
+# Release commits run the full build matrix; publish only after all platform jobs pass.
 on:
   push:
     branches: [main]
