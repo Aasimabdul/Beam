@@ -51,7 +51,7 @@ Create and keep a permanent Android signing key, then run `./scripts/setup-relea
 
 ## Beam for Windows
 
-Same idea on a PC: a single `windows/` project, built to one **Beam.exe** (about 120 KB). It targets .NET Framework 4.8, which is already part of Windows 10/11, so there is nothing to install.
+Same idea on a PC: a single `windows/` project, built to one **Beam.exe** (about 120 KB). It needs .NET Framework 4.5 or newer; Windows 10/11 already include it, so there is nothing to install.
 
 - Download **Beam-Setup.exe** from the [latest Windows release](https://github.com/Aasimabdul/Beam/releases/tag/latest-windows), double-click it, and follow the installer. It creates a Start Menu shortcut and can optionally create a desktop shortcut or launch Beam after installation. A portable `Beam-windows.exe` is also provided.
 - Home screen says **Ready to cast** with the steps; **Settings** has the receiver name, picture mode, full-screen and start-with-Windows. Closing the window keeps Beam in the tray.
