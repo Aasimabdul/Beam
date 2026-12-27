@@ -44,10 +44,9 @@ namespace Beam
         private readonly VideoView videoView = new VideoView();
         private readonly Image pic = new Image { Visibility = Visibility.Collapsed };
         private readonly Grid stage = new Grid { ClipToBounds = true, Background = Brushes.Black };
-        private readonly Grid videoOverlay = new Grid { ClipToBounds = true, Background = Brushes.Transparent };
-        // WPF cannot reliably draw sibling controls over VideoView's native video surface (airspace issue).
-        // Render the controls in a transparent popup HWND above the VLC surface instead.
-        private readonly Popup overlayPopup = new Popup { AllowsTransparency = true, StaysOpen = true, Focusable = false, Placement = PlacementMode.Relative, HorizontalOffset = 0, VerticalOffset = 0 };
+        // Alpha 1, not fully transparent: a fully transparent window area does not receive mouse input.
+        private readonly Grid videoOverlay = new Grid { ClipToBounds = true, Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)) };
+        private bool overlayKeysWired;
         private readonly TextBlock noteGlyph = new TextBlock { Text = "♫", FontSize = 140, Foreground = new SolidColorBrush(Color.FromRgb(0x2D, 0xD4, 0xBF)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
         private readonly TextBlock titleText = new TextBlock { Foreground = Brushes.White, FontSize = 18, Margin = new Thickness(20, 14, 20, 0), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
         private readonly TextBlock toast = new TextBlock { Foreground = Brushes.White, FontSize = 26, Padding = new Thickness(22, 10, 22, 10) };
@@ -191,14 +190,21 @@ namespace Beam
             videoOverlay.Children.Add(toastBox);
             videoOverlay.Children.Add(bar);
             stage.Children.Add(videoView);
-            overlayPopup.PlacementTarget = stage;
-            overlayPopup.Child = videoOverlay;
-            // Wait until the stage is attached to the window before opening the popup.
-            Loaded += delegate { overlayPopup.IsOpen = true; ApplyLayout(); };
+            // The video is a native surface that hides ordinary WPF siblings. VideoView.Content is drawn in a
+            // transparent window that LibVLCSharp keeps aligned over the video, including in full screen.
+            videoView.Content = videoOverlay;
             videoOverlay.PreviewMouseMove += delegate { ShowBar(); };
-            videoOverlay.MouseDoubleClick += delegate(object s, MouseButtonEventArgs e)
+            videoOverlay.PreviewMouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
             {
-                if (e.ChangedButton == MouseButton.Left && !bar.IsMouseOver) ToggleFullscreen();
+                if (e.ClickCount == 2 && !bar.IsMouseOver) { ToggleFullscreen(); e.Handled = true; }
+            };
+            // Keys pressed while that window has focus do not reach this one.
+            videoOverlay.Loaded += delegate
+            {
+                Window overlayWindow = Window.GetWindow(videoOverlay);
+                if (overlayKeysWired || overlayWindow == null || overlayWindow == this) return;
+                overlayKeysWired = true;
+                overlayWindow.PreviewKeyDown += OnKey;
             };
 
             var root = new Grid { Background = Brushes.Black };
@@ -222,6 +228,7 @@ namespace Beam
                 }
             };
             root.ContextMenu = menu;
+            videoOverlay.ContextMenu = menu;
 
             modeBtn.Content = Aspect.Label(mode);
             UpdateButtons();
@@ -299,20 +306,22 @@ namespace Beam
         {
             double sw = stage.ActualWidth, sh = stage.ActualHeight;
 
-            // LibVLCSharp.WPF VideoView is a native video surface, not a WPF Image.
-            // Resizing that surface to a calculated aspect-ratio rectangle can leave
-            // the native output black after a mode change or fullscreen resize.
-            // Keep the video surface stretched to the full stage and let VLC preserve
-            // the source video's own display aspect ratio. Picture scaling stays in WPF.
-            videoView.Width = double.NaN;
-            videoView.Height = double.NaN;
-            videoView.HorizontalAlignment = HorizontalAlignment.Stretch;
-            videoView.VerticalAlignment = VerticalAlignment.Stretch;
-
-            // Keep the separate overlay HWND exactly aligned with the client video stage.
-            videoOverlay.Width = sw;
-            videoOverlay.Height = sh;
+            // Resizing the native video surface can leave it black, so it always fills the stage
+            // and VLC shapes the picture inside it.
+            ApplyVideoShape(sw, sh);
             Fit(pic, sw, sh);
+        }
+
+        private void ApplyVideoShape(double sw, double sh)
+        {
+            string stageShape = sw > 0 && sh > 0 ? (int)Math.Round(sw) + ":" + (int)Math.Round(sh) : null;
+            try
+            {
+                media.CropGeometry = mode == AspectMode.Crop ? stageShape : null;
+                media.AspectRatio = mode == AspectMode.Fill ? stageShape : mode == AspectMode.Wide ? "16:9" : null;
+                media.Scale = 0; // 0 = scale to the window
+            }
+            catch (Exception) { }
         }
 
         private void Fit(FrameworkElement el, double sw, double sh)
@@ -406,6 +415,7 @@ namespace Beam
             bar.Visibility = Visibility.Visible;
             titleText.Visibility = Visibility.Visible;
             Cursor = Cursors.Arrow;
+            videoOverlay.Cursor = Cursors.Arrow;
             hideBar.Stop();
             hideBar.Start();
         }
@@ -416,6 +426,7 @@ namespace Beam
             bar.Visibility = Visibility.Collapsed;
             titleText.Visibility = Visibility.Collapsed;
             Cursor = Cursors.None;
+            videoOverlay.Cursor = Cursors.None;
         }
 
         private void Toast(string text)

@@ -63,6 +63,8 @@ object Playback : UpnpDevice.Player {
     @Volatile private var mute = false
 
     private var holder: SurfaceHolder? = null
+    private var outW = 0
+    private var outH = 0
     private var vlc: LibVLC? = null
     private var mp: VLCMediaPlayer? = null
     private var prepared = false
@@ -201,9 +203,50 @@ object Playback : UpnpDevice.Player {
             if (surfaceHolder.surface?.isValid == true) {
                 output.setVideoSurface(surfaceHolder.surface, surfaceHolder)
                 output.attachViews()
+                applyOutputSize()
             }
         } catch (_: Exception) {
             // Surface can be recreated during rotation or when the player screen closes.
+        }
+    }
+
+    /** The player screen reports the video surface size. VLC does not track it by itself. */
+    fun setOutputSize(width: Int, height: Int) {
+        outW = width
+        outH = height
+        applyOutputSize()
+    }
+
+    private fun applyOutputSize() {
+        val player = mp ?: return
+        if (outW <= 0 || outH <= 0) return
+        try {
+            player.vlcVout.setWindowSize(outW, outH)
+            // The surface already has the shape of the chosen picture mode, so VLC fills it exactly.
+            player.aspectRatio = if (videoW > 0) "$outW:$outH" else null
+            player.scale = 0f
+        } catch (_: Exception) {
+            // player or surface was released meanwhile
+        }
+    }
+
+    /** Reads the picture size (with pixel shape and rotation) so the screen can shape the surface. */
+    private fun updateVideoSize(m: VLCMediaPlayer) {
+        try {
+            val track = m.currentVideoTrack ?: return
+            var w = track.width
+            var h = track.height
+            if (w <= 0 || h <= 0) return
+            if (track.sarNum > 0 && track.sarDen > 0) w = (w.toLong() * track.sarNum / track.sarDen).toInt()
+            if (track.orientation >= 4) w = h.also { h = w } // stored sideways
+            if (w != videoW || h != videoH) {
+                videoW = w
+                videoH = h
+                ui?.onVideoSize(w, h)
+                applyOutputSize()
+            }
+        } catch (_: Exception) {
+            // track details are not available yet
         }
     }
 
@@ -291,6 +334,7 @@ object Playback : UpnpDevice.Player {
                             pos = m.time.coerceAtLeast(0L)
                             dur = m.length.coerceAtLeast(0L)
                         }
+                        VLCMediaPlayer.Event.ESAdded, VLCMediaPlayer.Event.ESSelected -> updateVideoSize(m)
                         VLCMediaPlayer.Event.LengthChanged -> dur = m.length.coerceAtLeast(0L)
                         VLCMediaPlayer.Event.Vout -> {
                             updateVideoSize(m)
