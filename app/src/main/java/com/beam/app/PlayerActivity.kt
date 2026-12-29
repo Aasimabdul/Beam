@@ -60,10 +60,7 @@ class PlayerActivity : Activity(), Playback.Ui, SurfaceHolder.Callback {
         super.onCreate(savedInstanceState)
         requestedOrientation = if (Prefs.orientation(this) == 0) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        if (!Playback.uiWanted) {
-            finish()
-            return
-        }
+        // Do not finish based on transient Playback.uiWanted during DLNA startup.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setShowWhenLocked(true)
 
@@ -158,7 +155,8 @@ class PlayerActivity : Activity(), Playback.Ui, SurfaceHolder.Callback {
 
     override fun onResume() {
         super.onResume()
-        if (!Playback.uiWanted) finish()
+        // Avoid closing during transient DLNA transport-state changes at startup.
+        // Explicit Stop and EndReached close the player through Playback.
     }
 
     override fun onDestroy() {
