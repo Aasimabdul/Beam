@@ -36,14 +36,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Beam-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
 
       - name: Publish latest debug APK (pre-release, easy phone download)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk Beam-debug.apk
+          cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk Beam-debug.apk
           gh release delete latest-debug --cleanup-tag --yes || true
           gh release create latest-debug Beam-debug.apk --prerelease \
             --title "Beam latest debug build" \
