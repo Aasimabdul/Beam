@@ -1,6 +1,10 @@
 # Beam
 
 
+## Beam v0.2.8
+
+- Prevent the player screen from closing during transient DLNA transport-state changes while a video is opening.
+
 ## Beam v0.2.7
 
 - Fixed the picture modes (Fit, Fill, 16:9, Crop) showing a black screen, and the player controls in full screen.
@@ -48,7 +52,7 @@ Min Android 10 (API 29).
 
 ## Releasing
 
-Create and keep a permanent Android signing key, then run `./scripts/setup-release.sh v0.2.7` from a trusted local clone after `gh auth login`. The script stores `KEYSTORE_B64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` as GitHub Actions secrets. Back up `beam-release.jks` and its password securely: losing the key prevents in-place APK updates. Release builds now require these secrets; they will not silently publish a one-off signing key. Release artifacts include `SHA256SUMS` for integrity checks.
+Create and keep a permanent Android signing key, then run `./scripts/setup-release.sh v0.2.8` from a trusted local clone after `gh auth login`. The script stores `KEYSTORE_B64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` as GitHub Actions secrets. Back up `beam-release.jks` and its password securely: losing the key prevents in-place APK updates. Release builds now require these secrets; they will not silently publish a one-off signing key. Release artifacts include `SHA256SUMS` for integrity checks.
 
 ## Beam for Windows
 
