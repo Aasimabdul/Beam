@@ -1,6 +1,6 @@
 name: Release
 
-# Beam v0.2.8 release: build Android + Windows + Linux and publish verified artifacts.
+# Beam v0.2.9 release: build Android + Windows + Linux and publish verified artifacts.
 # Release commits run the full build matrix; publish only after all platform jobs pass.
 on:
   push:
@@ -24,7 +24,7 @@ permissions:
   contents: write
 
 env:
-  TAG: ${{ github.event.inputs.version || (github.ref_type == 'tag' && github.ref_name) || 'v0.2.8' }}
+  TAG: ${{ github.event.inputs.version || (github.ref_type == 'tag' && github.ref_name) || 'v0.2.9' }}
 
 jobs:
   android:
@@ -63,12 +63,19 @@ jobs:
       - name: Build signed release APK
         run: ./gradlew :app:assembleRelease --no-daemon
 
-      - name: Name and verify the APK
+      - name: Name and verify ABI-specific APKs
         run: |
-          cp app/build/outputs/apk/release/app-release.apk "Beam-${TAG}.apk"
+          shopt -s nullglob
+          APKS=(app/build/outputs/apk/release/*.apk)
+          if [ ${#APKS[@]} -eq 0 ]; then echo "::error::No release APKs were produced"; exit 1; fi
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$APKSIGNER" verify --print-certs "Beam-${TAG}.apk"
-          ls -l "Beam-${TAG}.apk"
+          for APK in "${APKS[@]}"; do
+            ABI_NAME=$(basename "$APK" .apk)
+            ABI_NAME="${ABI_NAME#app-}"
+            cp "$APK" "Beam-${TAG}-${ABI_NAME}.apk"
+            "$APKSIGNER" verify --print-certs "Beam-${TAG}-${ABI_NAME}.apk"
+          done
+          ls -lh Beam-*.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Beam-android
@@ -132,12 +139,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir out
-          find assets -type f \( -name 'Beam-*.apk' -o -name 'Beam-*-windows.exe' -o -name 'Beam-*-windows-setup.exe' -o -name 'Beam-*-windows-portable.zip' -o -name 'Beam-x86_64.AppImage' -o -name 'beam_0.2.8_amd64.deb' -o -name 'beam-0.2.8-1.x86_64.rpm' -o -name 'beam-linux-x64.tar.gz' \) -exec cp {} out/ \;
+          find assets -type f \( -name 'Beam-*.apk' -o -name 'Beam-*-windows.exe' -o -name 'Beam-*-windows-setup.exe' -o -name 'Beam-*-windows-portable.zip' -o -name 'Beam-x86_64.AppImage' -o -name 'beam_0.2.9_amd64.deb' -o -name 'beam-0.2.9-1.x86_64.rpm' -o -name 'beam-linux-x64.tar.gz' \) -exec cp {} out/ \;
           cd out
           [ ! -f beam-linux-x64.tar.gz ] || mv beam-linux-x64.tar.gz "Beam-${TAG}-linux-x64.tar.gz"
           [ ! -f Beam-x86_64.AppImage ] || mv Beam-x86_64.AppImage "Beam-${TAG}-linux-x86_64.AppImage"
-          [ ! -f beam_0.2.8_amd64.deb ] || mv beam_0.2.8_amd64.deb "Beam-${TAG}-linux-amd64.deb"
-          [ ! -f beam-0.2.8-1.x86_64.rpm ] || mv beam-0.2.8-1.x86_64.rpm "Beam-${TAG}-linux-x86_64.rpm"
+          [ ! -f beam_0.2.9_amd64.deb ] || mv beam_0.2.9_amd64.deb "Beam-${TAG}-linux-amd64.deb"
+          [ ! -f beam-0.2.9-1.x86_64.rpm ] || mv beam-0.2.9-1.x86_64.rpm "Beam-${TAG}-linux-x86_64.rpm"
           sha256sum * > SHA256SUMS
           sha256sum --check SHA256SUMS
           NOTE=""
@@ -146,7 +153,7 @@ jobs:
 
           **How to use:** open Beam (Home shows *Ready to cast*), then cast from VLC, BubbleUPnP, Windows (Cast to device) or any DLNA app. Name, picture mode and other options are on the Settings tab.
 
-          - **Android:** Beam-${TAG}.apk
+          - **Android:** download the APK matching your device CPU architecture (usually `arm64-v8a` on modern phones).
           - **Windows (.NET Framework 4.6.1 or newer):** Beam-${TAG}-windows-setup.exe (recommended installable setup, includes VLC runtime) and Beam-${TAG}-windows-portable.zip (portable bundle; not code-signed, so SmartScreen may warn)
           - **Linux:** .AppImage, .deb, .rpm or .tar.gz (needs mpv installed)
           - **Integrity:** `SHA256SUMS` contains SHA-256 hashes for every release asset.
