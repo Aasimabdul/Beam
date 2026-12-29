@@ -1,6 +1,11 @@
 # Beam
 
 
+## Beam v0.2.9
+
+- Android release APKs are split by CPU architecture, avoiding the large universal APK that bundled every VLC native library. Install the APK matching your device ABI (usually `arm64-v8a` on modern phones).
+- Reduced VLC network caching from 1000 ms to 500 ms to lower buffering memory use; streams on slow networks may need more buffering.
+
 ## Beam v0.2.8
 
 - Prevent the player screen from closing during transient DLNA transport-state changes while a video is opening.
@@ -52,7 +57,7 @@ Min Android 10 (API 29).
 
 ## Releasing
 
-Create and keep a permanent Android signing key, then run `./scripts/setup-release.sh v0.2.8` from a trusted local clone after `gh auth login`. The script stores `KEYSTORE_B64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` as GitHub Actions secrets. Back up `beam-release.jks` and its password securely: losing the key prevents in-place APK updates. Release builds now require these secrets; they will not silently publish a one-off signing key. Release artifacts include `SHA256SUMS` for integrity checks.
+Create and keep a permanent Android signing key, then run `./scripts/setup-release.sh v0.2.9` from a trusted local clone after `gh auth login`. The script stores `KEYSTORE_B64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` as GitHub Actions secrets. Back up `beam-release.jks` and its password securely: losing the key prevents in-place APK updates. Release builds now require these secrets; they will not silently publish a one-off signing key. Release artifacts include `SHA256SUMS` for integrity checks.
 
 ## Beam for Windows
 
