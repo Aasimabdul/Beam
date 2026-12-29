@@ -1,6 +1,6 @@
 name: Release
 
-# Beam v0.2.7 release: build Android + Windows + Linux and publish verified artifacts.
+# Beam v0.2.8 release: build Android + Windows + Linux and publish verified artifacts.
 # Release commits run the full build matrix; publish only after all platform jobs pass.
 on:
   push:
@@ -24,7 +24,7 @@ permissions:
   contents: write
 
 env:
-  TAG: ${{ github.event.inputs.version || (github.ref_type == 'tag' && github.ref_name) || 'v0.2.7' }}
+  TAG: ${{ github.event.inputs.version || (github.ref_type == 'tag' && github.ref_name) || 'v0.2.8' }}
 
 jobs:
   android:
@@ -132,12 +132,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir out
-          find assets -type f \( -name 'Beam-*.apk' -o -name 'Beam-*-windows.exe' -o -name 'Beam-*-windows-setup.exe' -o -name 'Beam-*-windows-portable.zip' -o -name 'Beam-x86_64.AppImage' -o -name 'beam_0.2.7_amd64.deb' -o -name 'beam-0.2.7-1.x86_64.rpm' -o -name 'beam-linux-x64.tar.gz' \) -exec cp {} out/ \;
+          find assets -type f \( -name 'Beam-*.apk' -o -name 'Beam-*-windows.exe' -o -name 'Beam-*-windows-setup.exe' -o -name 'Beam-*-windows-portable.zip' -o -name 'Beam-x86_64.AppImage' -o -name 'beam_0.2.8_amd64.deb' -o -name 'beam-0.2.8-1.x86_64.rpm' -o -name 'beam-linux-x64.tar.gz' \) -exec cp {} out/ \;
           cd out
           [ ! -f beam-linux-x64.tar.gz ] || mv beam-linux-x64.tar.gz "Beam-${TAG}-linux-x64.tar.gz"
           [ ! -f Beam-x86_64.AppImage ] || mv Beam-x86_64.AppImage "Beam-${TAG}-linux-x86_64.AppImage"
-          [ ! -f beam_0.2.7_amd64.deb ] || mv beam_0.2.7_amd64.deb "Beam-${TAG}-linux-amd64.deb"
-          [ ! -f beam-0.2.7-1.x86_64.rpm ] || mv beam-0.2.7-1.x86_64.rpm "Beam-${TAG}-linux-x86_64.rpm"
+          [ ! -f beam_0.2.8_amd64.deb ] || mv beam_0.2.8_amd64.deb "Beam-${TAG}-linux-amd64.deb"
+          [ ! -f beam-0.2.8-1.x86_64.rpm ] || mv beam-0.2.8-1.x86_64.rpm "Beam-${TAG}-linux-x86_64.rpm"
           sha256sum * > SHA256SUMS
           sha256sum --check SHA256SUMS
           NOTE=""
