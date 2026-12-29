@@ -11,8 +11,8 @@ android {
         applicationId = "com.beam.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.2.7"
+        versionCode = 8
+        versionName = "0.2.8"
     }
 
     // Release signing comes from environment variables (set by the Release workflow from repo secrets).
