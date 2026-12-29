@@ -213,6 +213,13 @@ class PlayerActivity : Activity(), Playback.Ui, SurfaceHolder.Callback {
         fitVideo()
     }
 
+    override fun onPlaybackStarted() {
+        // Video track dimensions can arrive later or be unavailable for some DLNA streams.
+        // Do not leave the Loading overlay covering a stream that VLC has already started.
+        center.text = ""
+        fitVideo()
+    }
+
     // ---- SurfaceHolder.Callback
 
     override fun surfaceCreated(holder: SurfaceHolder) = Playback.setSurface(holder)
