@@ -11,8 +11,19 @@ android {
         applicationId = "com.beam.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.2.8"
+        versionCode = 9
+        versionName = "0.2.9"
+    }
+
+    // Ship native VLC libraries only for the device ABI instead of bundling
+    // every architecture into one huge universal APK.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = false
+        }
     }
 
     // Release signing comes from environment variables (set by the Release workflow from repo secrets).
