@@ -29,6 +29,7 @@ object Playback : UpnpDevice.Player {
         fun onMedia()
         fun onClose()
         fun onVideoSize(w: Int, h: Int)
+        fun onPlaybackStarted()
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -321,6 +322,7 @@ object Playback : UpnpDevice.Player {
                                 pendingSeek = -1
                             }
                             device?.onMediaReady()
+                            ui?.onPlaybackStarted()
                             info("Playing: $title")
                             main.removeCallbacks(ticker)
                             main.post(ticker)
