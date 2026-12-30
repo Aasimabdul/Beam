@@ -64,6 +64,7 @@ The refreshed Linux home screen starts the receiver automatically when Beam open
 - Windows: video plays inside the Beam window, with the controls docked below it.
 - Android: playback waits for the screen to be ready and retries in software decoding if the hardware decoder fails.
 - Beam starts automatically on Android boot and Windows sign-in.
+- Hardware decoding for 4K HEVC: forced on Android, enabled on Windows.
 
 ## Beam v0.2.9
 

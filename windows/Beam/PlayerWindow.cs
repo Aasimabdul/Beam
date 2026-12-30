@@ -621,11 +621,17 @@ namespace Beam
             try
             {
                 media.Hwnd = videoPanel.Handle;
+                // Off by default in LibVLCSharp; 4K HEVC needs the graphics card.
+                media.EnableHardwareDecoding = !software;
                 using (var m = new Media(vlc, new Uri(uri)))
                 {
                     m.AddOption(":network-caching=1000");
                     m.AddOption(":http-reconnect");
-                    if (software) m.AddOption(":avcodec-hw=none");
+                    if (software)
+                    {
+                        m.AddOption(":avcodec-hw=none");
+                        m.AddOption(":avcodec-skiploopfilter=1");
+                    }
                     media.Play(m);
                 }
                 return true;

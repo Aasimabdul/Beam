@@ -317,7 +317,7 @@ object Playback : UpnpDevice.Player {
         val g = gen
         try {
             if (vlc == null) {
-                vlc = LibVLC(app, arrayListOf("--no-video-title-show", "--sub-autodetect-file", "--network-caching=500"))
+                vlc = LibVLC(app, arrayListOf("--no-video-title-show", "--sub-autodetect-file", "--network-caching=1000"))
             }
             val engine = vlc ?: throw IllegalStateException("VLC engine could not start")
             val m = VLCMediaPlayer(engine)
@@ -377,9 +377,12 @@ object Playback : UpnpDevice.Player {
                 }
             }
             val media = Media(engine, Uri.parse(u)).apply {
-                setHWDecoderEnabled(!software, false)
-                if (software) addOption(":avcodec-hw=none")
-                addOption(":network-caching=500")
+                setHWDecoderEnabled(!software, !software)
+                if (software) {
+                    addOption(":avcodec-hw=none")
+                    addOption(":avcodec-skiploopfilter=1") // cheaper software decoding
+                }
+                addOption(":network-caching=1000")
                 addOption(":http-reconnect")
                 if (kind == "video") addOption(":sub-autodetect-file")
             }
