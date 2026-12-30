@@ -54,6 +54,8 @@ namespace Beam
         public bool Fullscreen = true;
         public int Volume = 100;
         public bool Welcomed;
+        /// <summary>True once start-with-Windows has been switched on by default, so a later "off" is kept.</summary>
+        public bool AutostartSet;
 
         public static string LogPath { get { return Path.Combine(Dir, "beam.log"); } }
 
@@ -83,6 +85,7 @@ namespace Beam
                             case "fullscreen": s.Fullscreen = v != "0"; break;
                             case "volume": if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) s.Volume = Math.Max(0, Math.Min(100, n)); break;
                             case "welcomed": s.Welcomed = v == "1"; break;
+                            case "autostart_set": s.AutostartSet = v == "1"; break;
                         }
                     }
                 }
@@ -112,6 +115,7 @@ namespace Beam
                         "fullscreen=" + (Fullscreen ? "1" : "0"),
                         "volume=" + Volume.ToString(CultureInfo.InvariantCulture),
                         "welcomed=" + (Welcomed ? "1" : "0"),
+                        "autostart_set=" + (AutostartSet ? "1" : "0"),
                     });
                 }
                 catch (Exception)

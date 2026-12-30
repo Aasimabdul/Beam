@@ -11,7 +11,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using LibVLCSharp.Shared;
-using LibVLCSharp.WPF;
+using System.Windows.Forms.Integration;
+using WinForms = System.Windows.Forms;
 
 namespace Beam
 {
@@ -30,7 +31,7 @@ namespace Beam
     }
 
     /// <summary>
-    /// The full-screen player: one MediaElement (video / audio) or one picture at a time, with Fit / Fill / 16:9 / Crop.
+    /// The player window: one VLC video / audio or one picture at a time, with Fit / Fill / 16:9 / Crop.
     /// The IPlayer calls arrive on HTTP threads and are handed to the UI thread; reads use cached values and never block.
     /// </summary>
     public sealed class PlayerWindow : Window, IPlayer
@@ -41,19 +42,20 @@ namespace Beam
 
         private readonly LibVLC vlc = new LibVLC("--no-video-title-show", "--sub-autodetect-file");
         private readonly LibVLCSharp.Shared.MediaPlayer media;
-        private readonly VideoView videoView = new VideoView();
+        // VLC draws straight into this panel, so the video lives inside the Beam window.
+        private readonly WinForms.Panel videoPanel = new WinForms.Panel { BackColor = System.Drawing.Color.Black };
+        private readonly WindowsFormsHost videoHost = new WindowsFormsHost();
+        private System.Drawing.Point lastMouse;
+        private bool software;
         private readonly Image pic = new Image { Visibility = Visibility.Collapsed };
         private readonly Grid stage = new Grid { ClipToBounds = true, Background = Brushes.Black };
-        // Alpha 1, not fully transparent: a fully transparent window area does not receive mouse input.
-        private readonly Grid videoOverlay = new Grid { ClipToBounds = true, Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)) };
-        private bool overlayKeysWired;
         private readonly TextBlock noteGlyph = new TextBlock { Text = "♫", FontSize = 140, Foreground = new SolidColorBrush(Color.FromRgb(0x2D, 0xD4, 0xBF)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
-        private readonly TextBlock titleText = new TextBlock { Foreground = Brushes.White, FontSize = 18, Margin = new Thickness(20, 14, 20, 0), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
-        private readonly TextBlock toast = new TextBlock { Foreground = Brushes.White, FontSize = 26, Padding = new Thickness(22, 10, 22, 10) };
-        private readonly Border toastBox = new Border { Background = new SolidColorBrush(Color.FromArgb(0xCC, 0x0B, 0x1F, 0x3A)), CornerRadius = new CornerRadius(10), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 70, 0, 0), Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+        private readonly TextBlock titleText = new TextBlock { Foreground = Brushes.White, FontSize = 18, Margin = new Thickness(0, 0, 0, 6), TextTrimming = TextTrimming.CharacterEllipsis, IsHitTestVisible = false };
+        private readonly TextBlock toast = new TextBlock { Foreground = Brushes.White, FontSize = 15 };
+        private readonly Border toastBox = new Border { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 6), Visibility = Visibility.Collapsed };
         private readonly TextBlock errorText = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x8A, 0x80)), FontSize = 22, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 800, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
 
-        private readonly Border bar = new Border { Background = new SolidColorBrush(Color.FromArgb(0xD8, 0x0B, 0x1F, 0x3A)), VerticalAlignment = VerticalAlignment.Bottom, Padding = new Thickness(16, 8, 16, 10) };
+        private readonly Border bar = new Border { Background = new SolidColorBrush(Color.FromRgb(0x0B, 0x1F, 0x3A)), Padding = new Thickness(16, 8, 16, 10) };
         private readonly Button playBtn = new Button { Content = "▶" };
         private readonly Button stopBtn = new Button { Content = "■" };
         private readonly Button muteBtn = new Button { Content = "🔊" };
@@ -104,7 +106,9 @@ namespace Beam
             Height = 540;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             ShowInTaskbar = true;
-            videoView.MediaPlayer = media;
+            media.EnableMouseInput = false;
+            media.EnableKeyInput = false;
+            videoHost.Child = videoPanel;
             Build();
             Wire();
             ApplyVolume();
@@ -178,37 +182,25 @@ namespace Beam
             row.Children.Add(fsBtn);
 
             var barContent = new StackPanel { Orientation = Orientation.Vertical };
+            barContent.Children.Add(titleText);
+            barContent.Children.Add(toastBox);
             barContent.Children.Add(seek);
             barContent.Children.Add(row);
             bar.Child = barContent;
 
             toastBox.Child = toast;
-            videoOverlay.Children.Add(pic);
-            videoOverlay.Children.Add(noteGlyph);
-            videoOverlay.Children.Add(titleText);
-            videoOverlay.Children.Add(errorText);
-            videoOverlay.Children.Add(toastBox);
-            videoOverlay.Children.Add(bar);
-            stage.Children.Add(videoView);
-            // The video is a native surface that hides ordinary WPF siblings. VideoView.Content is drawn in a
-            // transparent window that LibVLCSharp keeps aligned over the video, including in full screen.
-            videoView.Content = videoOverlay;
-            videoOverlay.PreviewMouseMove += delegate { ShowBar(); };
-            videoOverlay.PreviewMouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
-            {
-                if (e.ClickCount == 2 && !bar.IsMouseOver) { ToggleFullscreen(); e.Handled = true; }
-            };
-            // Keys pressed while that window has focus do not reach this one.
-            videoOverlay.Loaded += delegate
-            {
-                Window overlayWindow = Window.GetWindow(videoOverlay);
-                if (overlayKeysWired || overlayWindow == null || overlayWindow == this) return;
-                overlayKeysWired = true;
-                overlayWindow.PreviewKeyDown += OnKey;
-            };
+            stage.Children.Add(videoHost);
+            stage.Children.Add(pic);
+            stage.Children.Add(noteGlyph);
+            stage.Children.Add(errorText);
 
+            // Video on top, control dock below it: one window, nothing floating over the video.
             var root = new Grid { Background = Brushes.Black };
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetRow(bar, 1);
             root.Children.Add(stage);
+            root.Children.Add(bar);
             Content = root;
 
             var menu = new ContextMenu();
@@ -228,7 +220,25 @@ namespace Beam
                 }
             };
             root.ContextMenu = menu;
-            videoOverlay.ContextMenu = menu;
+
+            // The native video panel takes the mouse, so forward what the window needs.
+            videoPanel.MouseMove += delegate
+            {
+                if (WinForms.Cursor.Position == lastMouse) return;
+                lastMouse = WinForms.Cursor.Position;
+                ShowBar();
+            };
+            videoPanel.MouseDoubleClick += delegate(object s, WinForms.MouseEventArgs e)
+            {
+                if (e.Button == WinForms.MouseButtons.Left) ToggleFullscreen();
+            };
+            videoPanel.MouseUp += delegate(object s, WinForms.MouseEventArgs e)
+            {
+                if (e.Button != WinForms.MouseButtons.Right) return;
+                menu.PlacementTarget = videoHost;
+                menu.Placement = PlacementMode.MousePoint;
+                menu.IsOpen = true;
+            };
 
             modeBtn.Content = Aspect.Label(mode);
             UpdateButtons();
@@ -267,7 +277,7 @@ namespace Beam
 
             media.Playing += delegate { Dispatcher.BeginInvoke(new Action(OnOpened)); };
             media.EndReached += delegate { Dispatcher.BeginInvoke(new Action(OnEnded)); };
-            media.EncounteredError += delegate { Dispatcher.BeginInvoke(new Action(delegate { Fail("VLC could not decode this media. Try another stream or file format."); })); };
+            media.EncounteredError += delegate { Dispatcher.BeginInvoke(new Action(OnPlayError)); };
 
             ticker.Tick += delegate { Tick(); };
             hideBar.Tick += delegate { hideBar.Stop(); if (playing || kind == "image") HideBar(); };
@@ -279,7 +289,7 @@ namespace Beam
                 if (e.ChangedButton == MouseButton.Left && !bar.IsMouseOver) ToggleFullscreen();
             };
             PreviewKeyDown += OnKey;
-            SizeChanged += delegate { ApplyLayout(); };
+            stage.SizeChanged += delegate { ApplyLayout(); };
             Closing += delegate(object s, System.ComponentModel.CancelEventArgs e)
             {
                 if (Quitting) return;
@@ -306,8 +316,7 @@ namespace Beam
         {
             double sw = stage.ActualWidth, sh = stage.ActualHeight;
 
-            // Resizing the native video surface can leave it black, so it always fills the stage
-            // and VLC shapes the picture inside it.
+            // The video panel always fills the stage and VLC shapes the picture inside it.
             ApplyVideoShape(sw, sh);
             Fit(pic, sw, sh);
         }
@@ -413,20 +422,18 @@ namespace Beam
         private void ShowBar()
         {
             bar.Visibility = Visibility.Visible;
-            titleText.Visibility = Visibility.Visible;
             Cursor = Cursors.Arrow;
-            videoOverlay.Cursor = Cursors.Arrow;
             hideBar.Stop();
             hideBar.Start();
         }
 
         private void HideBar()
         {
+            // The dock only hides in full screen; in a window it stays under the video.
+            if (!fullscreen) return;
             if (bar.IsMouseOver) { hideBar.Start(); return; }
             bar.Visibility = Visibility.Collapsed;
-            titleText.Visibility = Visibility.Collapsed;
             Cursor = Cursors.None;
-            videoOverlay.Cursor = Cursors.None;
         }
 
         private void Toast(string text)
@@ -434,6 +441,7 @@ namespace Beam
             toast.Text = text;
             toast.Visibility = Visibility.Visible;
             toastBox.Visibility = Visibility.Visible;
+            ShowBar();
             toastTimer.Stop();
             toastTimer.Start();
         }
@@ -597,22 +605,51 @@ namespace Beam
             else
             {
                 pic.Visibility = Visibility.Collapsed;
-                try
-                {
-                    var vlcMedia = new Media(vlc, new Uri(u));
-                    vlcMedia.AddOption(":network-caching=1000");
-                    vlcMedia.AddOption(":http-reconnect");
-                    media.Play(vlcMedia);
-                }
-                catch (Exception e)
-                {
-                    Fail("Can't open this: " + e.Message);
-                    return;
-                }
             }
-            ApplyLayout();
+            software = false;
+            videoHost.Visibility = k == "video" ? Visibility.Visible : Visibility.Collapsed;
             UpdateButtons();
+            // Show the window first: VLC opens its own separate window if it has nowhere to draw.
             ShowPlayer();
+            UpdateLayout();
+            if (k != "image" && !StartMedia()) return;
+            ApplyLayout();
+        }
+
+        private bool StartMedia()
+        {
+            try
+            {
+                media.Hwnd = videoPanel.Handle;
+                using (var m = new Media(vlc, new Uri(uri)))
+                {
+                    m.AddOption(":network-caching=1000");
+                    m.AddOption(":http-reconnect");
+                    if (software) m.AddOption(":avcodec-hw=none");
+                    media.Play(m);
+                }
+                return true;
+            }
+            catch (Exception e)
+            {
+                Fail("Can't open this: " + e.Message);
+                return false;
+            }
+        }
+
+        /// <summary>Retries once with software decoding, which plays most files the GPU rejects.</summary>
+        private void OnPlayError()
+        {
+            if (!software && kind == "video" && uri.Length > 0)
+            {
+                software = true;
+                long at = Interlocked.Read(ref pos);
+                if (at > 0) pendingSeek = at;
+                ReleaseMedia();
+                StartMedia();
+                return;
+            }
+            Fail("VLC could not decode this media. Try another stream or file format.");
         }
 
         private static string NameOf(string u)
@@ -836,6 +873,7 @@ namespace Beam
             int g = gen;
             ReleaseMedia();
             wantPlay = false;
+            videoHost.Visibility = Visibility.Collapsed;
             errorText.Text = msg;
             errorText.Visibility = Visibility.Visible;
             if (!IsVisible) ShowPlayer();

@@ -33,5 +33,9 @@ Source: "..\out\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs create
 Name: "{group}\Beam"; Filename: "{app}\{#AppExeName}"
 Name: "{autodesktop}\Beam"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
+[Registry]
+; Beam switches "Start with Windows" on itself; remove that entry on uninstall.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Beam"; Flags: dontcreatekey uninsdeletevalue
+
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "Launch Beam"; Flags: nowait postinstall skipifsilent
