@@ -34,6 +34,12 @@ namespace Beam
                 };
 
                 Settings cfg = Settings.Load();
+                if (!cfg.AutostartSet)
+                {
+                    Startup.Set(true);
+                    cfg.AutostartSet = true;
+                    cfg.Save();
+                }
                 var player = new PlayerWindow(cfg);
                 var rx = new Receiver(cfg, player);
                 var home = new HomeWindow(rx, player);

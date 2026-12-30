@@ -11,8 +11,8 @@ android {
         applicationId = "com.beam.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.2.9"
+        versionCode = 10
+        versionName = "0.3.0"
     }
 
     // Ship native VLC libraries only for the device ABI instead of bundling

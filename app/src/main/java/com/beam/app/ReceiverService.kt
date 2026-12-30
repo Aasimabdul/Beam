@@ -17,7 +17,7 @@ import android.os.IBinder
 import android.os.Looper
 import java.io.IOException
 
-/** Keeps the DLNA receiver alive: HTTP server, SSDP announcements, multicast lock. Only runs while the user has it switched on. */
+/** Keeps the DLNA receiver alive: HTTP server, SSDP announcements, multicast lock. Stays on until the user taps Stop. */
 class ReceiverService : Service() {
     companion object {
         private const val CHANNEL = "beam"
@@ -29,8 +29,11 @@ class ReceiverService : Service() {
         @Volatile var address: String? = null
             private set
 
-        fun start(c: Context) {
-            c.startForegroundService(Intent(c, ReceiverService::class.java))
+        private const val EXTRA_BACKGROUND = "background"
+
+        /** [background] is true for starts with no screen open (boot, app update). */
+        fun start(c: Context, background: Boolean = false) {
+            c.startForegroundService(Intent(c, ReceiverService::class.java).putExtra(EXTRA_BACKGROUND, background))
         }
 
         fun stop(c: Context) {
@@ -54,15 +57,20 @@ class ReceiverService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (!running && !starting) boot()
-        return START_NOT_STICKY
+        // a null intent is the system restarting the service after killing it
+        val background = intent == null || intent.getBooleanExtra(EXTRA_BACKGROUND, false)
+        if (!running && !starting) boot(background)
+        return START_STICKY
     }
 
-    private fun boot() {
+    private fun boot(background: Boolean) {
         starting = true
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Receiver", NotificationManager.IMPORTANCE_LOW))
-        startForeground(NOTIF_ID, notification("Starting…"), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        // Android 15 refuses a mediaPlayback service started at boot, so background starts use connectedDevice only.
+        var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        if (!background) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+        startForeground(NOTIF_ID, notification("Starting…"), type)
 
         Playback.init(this)
         Playback.launcher = {

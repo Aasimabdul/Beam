@@ -1,5 +1,5 @@
 #define AppName "Beam"
-#define AppVersion "0.2.7"
+#define AppVersion "0.3.0"
 #define AppPublisher "Aasimabdul"
 #define AppExeName "Beam.exe"
 
@@ -32,6 +32,10 @@ Source: "..\out\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs create
 [Icons]
 Name: "{group}\Beam"; Filename: "{app}\{#AppExeName}"
 Name: "{autodesktop}\Beam"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
+
+[Registry]
+; Beam switches "Start with Windows" on itself; remove that entry on uninstall.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Beam"; Flags: dontcreatekey uninsdeletevalue
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "Launch Beam"; Flags: nowait postinstall skipifsilent

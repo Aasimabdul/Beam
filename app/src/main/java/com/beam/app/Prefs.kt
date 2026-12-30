@@ -24,6 +24,13 @@ object Prefs {
         p(c).edit().putString("name", n.trim().take(40)).apply()
     }
 
+    /** Start the receiver when the phone boots. On by default. */
+    fun autostart(c: Context): Boolean = p(c).getBoolean("autostart", true)
+
+    fun setAutostart(c: Context, on: Boolean) {
+        p(c).edit().putBoolean("autostart", on).apply()
+    }
+
     fun port(c: Context): Int = p(c).getInt("port", 0)
 
     fun setPort(c: Context, port: Int) {

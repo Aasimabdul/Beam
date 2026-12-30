@@ -37,6 +37,7 @@ class MainActivity : Activity() {
     private lateinit var nameField: EditText
     private lateinit var modeButtons: List<TextView>
     private lateinit var modeHint: TextView
+    private lateinit var autostartButton: TextView
     private lateinit var orientationButtons: List<TextView>
     private val h = Handler(Looper.getMainLooper())
     private val poll = object : Runnable {
@@ -167,8 +168,15 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         }, LinearLayout.LayoutParams(match, wrap).apply { topMargin = dp(8) })
 
+        col.addView(label("Background"))
+        autostartButton = pill("Start with phone: On") {
+            Prefs.setAutostart(this, !Prefs.autostart(this))
+            refresh()
+        }
+        col.addView(autostartButton, LinearLayout.LayoutParams(match, wrap))
+
         col.addView(label("About"))
-        col.addView(tv("Beam 0.1.0. A local DLNA receiver: no cloud, no account, no ads.", 13f, MUTED))
+        col.addView(tv("Beam 0.3.0. A local DLNA receiver: no cloud, no account, no ads.", 13f, MUTED))
         return col
     }
 
@@ -245,6 +253,7 @@ class MainActivity : Activity() {
         detail.text = if (on) "Visible as \"${Prefs.name(this)}\"\n${ReceiverService.address ?: ""}" else "Beam starts automatically when you open the app."
         overlay.text = if (Settings.canDrawOverlays(this)) "Allowed: the player opens by itself when a cast starts."
         else "Not allowed: you will get a notification to tap when a cast starts."
+        autostartButton.text = "Start with phone: " + if (Prefs.autostart(this)) "On" else "Off"
         val m = Prefs.mode(this)
         modeButtons.forEachIndexed { i, b ->
             b.setTextColor(if (i == m) BG else ACCENT)

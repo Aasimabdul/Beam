@@ -73,6 +73,22 @@ object Playback : UpnpDevice.Player {
     private var pendingSeek = -1L
     private var uri: String? = null
     private var gen = 0
+    /** Set after the hardware decoder failed on this media. */
+    private var software = false
+    /** Video is loaded but must not start until the screen has a surface to draw on. */
+    private var waiting = false
+
+    /** VLC can sit in "loading" forever without reporting an error, so give every start a deadline. */
+    private val watchdog = Runnable {
+        if (mp == null || prepared || waiting || !wantPlay) return@Runnable
+        onPlayError()
+    }
+
+    private fun play(m: VLCMediaPlayer) {
+        m.play()
+        main.removeCallbacks(watchdog)
+        main.postDelayed(watchdog, if (software) 30_000L else 15_000L)
+    }
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -108,6 +124,7 @@ object Playback : UpnpDevice.Player {
             val m = mp
             if (m == null) uri?.let { prepare(it) }
             else if (prepared) startPlayback(m)
+            else startWaiting()
         }
     }
 
@@ -150,7 +167,7 @@ object Playback : UpnpDevice.Player {
         } else {
             wantPlay = true
             val m = mp
-            if (m == null) uri?.let { prepare(it) } else if (prepared) startPlayback(m)
+            if (m == null) uri?.let { prepare(it) } else if (prepared) startPlayback(m) else startWaiting()
             device?.onPlayerState("PLAYING")
         }
     }
@@ -192,20 +209,33 @@ object Playback : UpnpDevice.Player {
 
     fun setSurface(h: SurfaceHolder?) {
         holder = h
-        attachSurface()
+        if (h == null) detachSurface() else attachSurface()
+        startWaiting()
+    }
+
+    private fun surfaceReady() = holder?.surface?.isValid == true
+
+    private fun startWaiting() {
+        val m = mp ?: return
+        if (!waiting || !wantPlay || !surfaceReady()) return
+        waiting = false
+        try { play(m) } catch (e: Exception) { fail("Can't start playback: ${e.message ?: "unknown error"}") }
+    }
+
+    private fun detachSurface() {
+        try { mp?.vlcVout?.let { if (it.areViewsAttached()) it.detachViews() } } catch (_: Exception) { }
     }
 
     private fun attachSurface() {
         val surfaceHolder = holder ?: return
         val player = mp ?: return
+        if (!surfaceReady()) return
         try {
+            detachSurface()
             val output = player.vlcVout
-            if (output.areViewsAttached()) output.detachViews()
-            if (surfaceHolder.surface?.isValid == true) {
-                output.setVideoSurface(surfaceHolder.surface, surfaceHolder)
-                output.attachViews()
-                applyOutputSize()
-            }
+            output.setVideoSurface(surfaceHolder.surface, surfaceHolder)
+            output.attachViews()
+            applyOutputSize()
         } catch (_: Exception) {
             // Surface can be recreated during rotation or when the player screen closes.
         }
@@ -283,6 +313,7 @@ object Playback : UpnpDevice.Player {
         dur = 0
         videoW = 0
         videoH = 0
+        software = false
         // Some DLNA senders set the URI but omit the follow-up Play SOAP action.
         // Start automatically when media is loaded; an explicit Pause still cancels this.
         wantPlay = true
@@ -298,7 +329,7 @@ object Playback : UpnpDevice.Player {
         val g = gen
         try {
             if (vlc == null) {
-                vlc = LibVLC(app, arrayListOf("--no-video-title-show", "--sub-autodetect-file", "--network-caching=500"))
+                vlc = LibVLC(app, arrayListOf("--no-video-title-show", "--sub-autodetect-file", "--network-caching=1000"))
             }
             val engine = vlc ?: throw IllegalStateException("VLC engine could not start")
             val m = VLCMediaPlayer(engine)
@@ -340,7 +371,7 @@ object Playback : UpnpDevice.Player {
                         VLCMediaPlayer.Event.LengthChanged -> dur = m.length.coerceAtLeast(0L)
                         VLCMediaPlayer.Event.Vout -> {
                             updateVideoSize(m)
-                            attachSurface()
+                            applyOutputSize()
                         }
                         VLCMediaPlayer.Event.EndReached -> {
                             wantPlay = false
@@ -350,7 +381,7 @@ object Playback : UpnpDevice.Player {
                             info("Ready")
                             if (uiWanted) main.postDelayed({ if (g == gen) closeUi() }, 1500)
                         }
-                        VLCMediaPlayer.Event.EncounteredError -> fail("Can't play this media. Try another stream or file.")
+                        VLCMediaPlayer.Event.EncounteredError -> onPlayError()
                         VLCMediaPlayer.Event.Stopped -> {
                             if (!wantPlay) main.removeCallbacks(ticker)
                         }
@@ -358,8 +389,12 @@ object Playback : UpnpDevice.Player {
                 }
             }
             val media = Media(engine, Uri.parse(u)).apply {
-                setHWDecoderEnabled(true, false)
-                addOption(":network-caching=500")
+                setHWDecoderEnabled(!software, !software)
+                if (software) {
+                    addOption(":avcodec-hw=none")
+                    addOption(":avcodec-skiploopfilter=1") // cheaper software decoding
+                }
+                addOption(":network-caching=1000")
                 addOption(":http-reconnect")
                 if (kind == "video") addOption(":sub-autodetect-file")
             }
@@ -367,13 +402,26 @@ object Playback : UpnpDevice.Player {
             media.release()
             attachSurface()
             m.volume = if (mute) 0 else vol
-            m.play()
+            if (kind == "video" && !surfaceReady()) waiting = true else play(m)
         } catch (e: Exception) {
             mp?.release()
             mp = null
             prepared = false
             fail("Can't play this: ${e.message ?: "unknown error"}")
         }
+    }
+
+    /** Some phones reject a codec or profile in hardware: try once more in software before giving up. */
+    private fun onPlayError() {
+        val u = uri
+        if (software || kind != "video" || u == null) {
+            fail("Can't play this media. Try another stream or file.")
+            return
+        }
+        software = true
+        if (pos > 0) pendingSeek = pos
+        release()
+        prepare(u)
     }
 
     private fun startPlayback(m: VLCMediaPlayer) {
@@ -431,6 +479,8 @@ object Playback : UpnpDevice.Player {
 
     private fun release() {
         main.removeCallbacks(ticker)
+        waiting = false
+        main.removeCallbacks(watchdog)
         val m = mp ?: return
         mp = null
         prepared = false
