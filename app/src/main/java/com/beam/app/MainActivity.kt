@@ -176,7 +176,7 @@ class MainActivity : Activity() {
         col.addView(autostartButton, LinearLayout.LayoutParams(match, wrap))
 
         col.addView(label("About"))
-        col.addView(tv("Beam 0.1.0. A local DLNA receiver: no cloud, no account, no ads.", 13f, MUTED))
+        col.addView(tv("Beam 0.3.0. A local DLNA receiver: no cloud, no account, no ads.", 13f, MUTED))
         return col
     }
 
