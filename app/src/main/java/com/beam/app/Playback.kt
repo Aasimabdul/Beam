@@ -78,6 +78,18 @@ object Playback : UpnpDevice.Player {
     /** Video is loaded but must not start until the screen has a surface to draw on. */
     private var waiting = false
 
+    /** VLC can sit in "loading" forever without reporting an error, so give every start a deadline. */
+    private val watchdog = Runnable {
+        if (mp == null || prepared || waiting || !wantPlay) return@Runnable
+        onPlayError()
+    }
+
+    private fun play(m: VLCMediaPlayer) {
+        m.play()
+        main.removeCallbacks(watchdog)
+        main.postDelayed(watchdog, if (software) 30_000L else 15_000L)
+    }
+
     private val ticker = object : Runnable {
         override fun run() {
             val m = mp
@@ -207,7 +219,7 @@ object Playback : UpnpDevice.Player {
         val m = mp ?: return
         if (!waiting || !wantPlay || !surfaceReady()) return
         waiting = false
-        try { m.play() } catch (e: Exception) { fail("Can't start playback: ${e.message ?: "unknown error"}") }
+        try { play(m) } catch (e: Exception) { fail("Can't start playback: ${e.message ?: "unknown error"}") }
     }
 
     private fun detachSurface() {
@@ -390,7 +402,7 @@ object Playback : UpnpDevice.Player {
             media.release()
             attachSurface()
             m.volume = if (mute) 0 else vol
-            if (kind == "video" && !surfaceReady()) waiting = true else m.play()
+            if (kind == "video" && !surfaceReady()) waiting = true else play(m)
         } catch (e: Exception) {
             mp?.release()
             mp = null
@@ -468,6 +480,7 @@ object Playback : UpnpDevice.Player {
     private fun release() {
         main.removeCallbacks(ticker)
         waiting = false
+        main.removeCallbacks(watchdog)
         val m = mp ?: return
         mp = null
         prepared = false
