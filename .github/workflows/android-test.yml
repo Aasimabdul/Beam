@@ -18,7 +18,8 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-x86_64-debug.apk debug.apk
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          $BT/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android --out release.apk app/build/outputs/apk/release/app-x86_64-release-unsigned.apk
+          keytool -genkeypair -keystore t.jks -storepass android -keypass android -alias t -keyalg RSA -validity 2 -dname CN=test
+          $BT/apksigner sign --ks t.jks --ks-pass pass:android --out release.apk app/build/outputs/apk/release/app-x86_64-release-unsigned.apk
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
